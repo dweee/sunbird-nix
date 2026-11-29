@@ -3,13 +3,5 @@
     "version": "2233",
     "url": "https://dl.redeem.saarland/desktop/2233/macos-arm64.zip",
     "hash": "sha256-Bpxj44G7QaJTlGgSlJuNf64J5Dvj+GZGbPvZ21PUP2g="
-  },
-  "loader": {
-    "version": "2026.11.29.1632-6b41a7a",
-    "owner": "sunbird-tools",
-    "repo": "sunbird",
-    "rev": "6b41a7a7413565d0493b0cc97e32a2b8a0682f6b",
-    "hash": "sha256-tTa2iX1puom4o0UV/QLcqvOsipjt1k7Yj8FUZb+2uiA=",
-    "sunhookHash": "sha256-Z8UKXlsj8iEl53wKSglV8RmFXtBK+hkdhoQbIOeGJhA="
   }
 }

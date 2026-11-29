@@ -1,38 +1,51 @@
 {
   lib,
-  stdenvNoCC,
-  fetchurl,
-  sources,
+  stdenv,
+  rustPlatform,
+  clang,
+  loaderSource,
 }:
 
-# NOTE: upstream serves the loader from an unversioned URL that changes on every
-# release. The hash below pins the build that was current when sources.json was
-# last updated; run ./update.sh (or the CI job) to bump it. A fresh machine
-# without this exact file in its store will fail to fetch once upstream moves on.
-stdenvNoCC.mkDerivation {
-  pname = "sunbird-loader";
-  inherit (sources.loader) version;
+# libphoenix.so for x86_64 Linux, built from the same commit as the loader
+# assets.sunbird.tools serves (upstream builds it with
+# `cargo build --release -p phoenix-loader` on ubuntu-22.04).
+rustPlatform.buildRustPackage (
+  loaderSource.rustAttrs
+  // {
+    # sunhook-sys compiles shadowhook with `clang` on glibc Linux (gcc would
+    # turn its 16-byte instruction write into a libatomic call).
+    nativeBuildInputs = [
+      clang
+    ];
 
-  src = fetchurl {
-    inherit (sources.loader) url hash;
-    name = "libphoenix-linux-x86_64-${sources.loader.version}.so";
-  };
+    cargoBuildFlags = [
+      "-p"
+      "phoenix-loader"
+    ];
 
-  dontUnpack = true;
-  # Loaded into the FHS sandbox, where libc/libgcc_s/libcurl come from /usr/lib.
-  dontFixup = true;
+    cargoTestFlags = lib.concatMap (crate: [
+      "-p"
+      crate
+    ]) loaderSource.desktopTestCrates;
 
-  installPhase = ''
-    runHook preInstall
-    install -Dm555 $src $out/lib/libphoenix.so
-    runHook postInstall
-  '';
+    installPhase = ''
+      runHook preInstall
 
-  meta = {
-    description = "Sunbird plugin runtime / access-gate loader for Phoenix";
-    homepage = "https://sunbird.tools";
-    license = lib.licenses.unfree;
-    platforms = [ "x86_64-linux" ];
-    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-  };
-}
+      so="target/${stdenv.hostPlatform.rust.rustcTarget}/release/libphoenix.so"
+      if [ ! -f "$so" ]; then
+        so="target/release/libphoenix.so"
+      fi
+      test -f "$so"
+      install -Dm555 "$so" "$out/lib/libphoenix.so"
+
+      LC_ALL=C grep -Fq 'phoenix-version:${loaderSource.version};' "$out/lib/libphoenix.so"
+
+      runHook postInstall
+    '';
+
+    meta = loaderSource.meta // {
+      description = "Sunbird plugin runtime / access-gate loader for Linux Phoenix, built from source";
+      platforms = [ "x86_64-linux" ];
+    };
+  }
+)

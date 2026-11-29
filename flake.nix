@@ -1,17 +1,38 @@
 {
-  description = "Phoenix (desktop build 2233) with the Sunbird loader, packaged for NixOS and Apple Silicon macOS";
+  description = "Phoenix with the Sunbird loader built from source, packaged for NixOS and Apple Silicon macOS";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Only the Android loader uses it: nixpkgs has no prebuilt Android Rust std.
+    fenix = {
+      url = "github:nix-community/fenix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      fenix,
+    }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs {
         inherit system;
-        config.allowUnfree = true; # Phoenix and the Sunbird loader are unfree binaries
+        config.allowUnfree = true; # Phoenix is an unfree binary
       };
       sources = builtins.fromJSON (builtins.readFile ./sources.json);
+      loader = builtins.fromJSON (builtins.readFile ./sources-loader.json);
+      # The Android NDK is distributed under the Android SDK license, which
+      # nixpkgs requires accepting explicitly (as upstream's flake does).
+      androidPkgs = import nixpkgs {
+        inherit system;
+        config = {
+          allowUnfree = true;
+          android_sdk.accept_license = true;
+        };
+      };
 
       darwinSystem = "aarch64-darwin";
       darwinPkgs = import nixpkgs {
@@ -23,7 +44,13 @@
     {
       packages.${system} = rec {
         phoenix = pkgs.callPackage ./pkgs/phoenix.nix { inherit sources; };
-        sunbird-loader = pkgs.callPackage ./pkgs/sunbird-loader.nix { inherit sources; };
+        sunbird-loader = pkgs.callPackage ./pkgs/sunbird-loader.nix {
+          loaderSource = pkgs.callPackage ./pkgs/loader-source.nix { inherit loader; };
+        };
+        sunbird-loader-android = androidPkgs.callPackage ./pkgs/sunbird-loader-android.nix {
+          loaderSource = androidPkgs.callPackage ./pkgs/loader-source.nix { inherit loader; };
+          fenix = fenix.packages.${system};
+        };
         sunbird = pkgs.callPackage ./pkgs/sunbird.nix { inherit phoenix sunbird-loader; };
         sunbird-mutable = sunbird.override { loaderMode = "mutable"; };
         default = sunbird;
@@ -32,7 +59,7 @@
       packages.${darwinSystem} = rec {
         phoenix = darwinPkgs.callPackage ./pkgs/phoenix-darwin.nix { sources = darwinSources; };
         sunbird-loader = darwinPkgs.callPackage ./pkgs/sunbird-loader-darwin.nix {
-          sources = darwinSources;
+          loaderSource = darwinPkgs.callPackage ./pkgs/loader-source.nix { inherit loader; };
         };
         sunbird = darwinPkgs.callPackage ./pkgs/sunbird-darwin.nix { inherit phoenix sunbird-loader; };
         sunbird-mutable = sunbird.override { loaderMode = "mutable"; };

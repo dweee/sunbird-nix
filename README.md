@@ -1,15 +1,16 @@
 # phoenix-flake
 
-Phoenix (desktop build 2233) with the Sunbird loader, packaged for NixOS (`x86_64-linux`) and Apple Silicon macOS (`aarch64-darwin`).
+Phoenix with the Sunbird loader, packaged for NixOS (`x86_64-linux`) and Apple Silicon macOS (`aarch64-darwin`).
 
-On Linux, the AppImage is wrapped with `appimageTools` and preloaded the same way upstream's `sunbird-linux.sh` does it without modifying the AppImage. On Apple Silicon macOS, `sunbird-loader` is built from source from [Sunbird PR #67][macos-pr], and `sunbird` wraps an ad-hoc re-signed copy of `Discord Phoenix.app` with `DYLD_INSERT_LIBRARIES` matching upstream's `sunbird-macos.sh`.
+The Sunbird loader is built from source on every platform, at the [sunbird-tools/sunbird][upstream] commit behind the loader upstream currently serves. On Linux, the AppImage is wrapped with `appimageTools` and preloaded the same way upstream's `sunbird-linux.sh` does it without modifying the AppImage. On Apple Silicon macOS, `sunbird` wraps an ad-hoc re-signed copy of `Discord Phoenix.app` with `DYLD_INSERT_LIBRARIES` matching upstream's `sunbird-macos.sh`.
 
 ## Outputs
 
 | Output | What it is |
 | --- | --- |
 | `packages.phoenix` | Plain signed client, `bin/phoenix` (`Applications/Discord Phoenix.app` on macOS) |
-| `packages.sunbird-loader` | `libphoenix.so` on Linux (pinned by hash) or `libphoenix.dylib` on macOS (built from [Sunbird PR #67][macos-pr]) |
+| `packages.sunbird-loader` | `libphoenix.so` on Linux or `libphoenix.dylib` on macOS, built from source |
+| `packages.x86_64-linux.sunbird-loader-android` | `lib/{arm64-v8a,armeabi-v7a}/libphoenix.so` plus `libshadowhook_nothing.so` for Discord's Android client, built with the NDK and `cargo ndk` |
 | `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, desktop entries / `.app` bundles, loader from the store |
 | `packages.sunbird-mutable` | Same, but self-updates the loader (`$XDG_DATA_HOME/sunbird` on Linux, `~/Library/Application Support/Sunbird` on macOS), store copy as offline fallback |
 | `nixosModules.default` | `programs.sunbird.enable` / `.package` (Linux) |
@@ -54,16 +55,26 @@ in
 
 Quick test: `nix run .` (Sunbird) / `nix run .#gate-only` / `nix run .#phoenix`.
 
+## Loader builds
+
+`sources-loader.json` pins one [sunbird-tools/sunbird][upstream] commit, the one `assets.sunbird.tools/version.json` names, and every platform builds `phoenix-loader` from it:
+
+- Linux: `cargo build --release -p phoenix-loader`, like upstream's `site.yml`, with `clang` for sunhook's shadowhook. It runs upstream's desktop crate tests.
+- macOS: the same build with `MACOSX_DEPLOYMENT_TARGET=13.0` and the same tests, then an ad-hoc signature.
+- Android: `cargo ndk -t <abi> -P 28 --link-builtins build -p phoenix-loader` for `arm64-v8a` and `armeabi-v7a`, like upstream's `scripts/phoenix.nu`. Rust's Android standard library comes from [fenix], as in upstream's flake, and the NDK from nixpkgs' `androidenv`, which needs the Android SDK license accepted (the flake does that for this package only). Ship both files of an ABI directory in the APK.
+
+Each build bakes in the same `phoenix-version` string (`<UTC commit date>-<short hash>`) that upstream's own build of that commit carries.
+
+[upstream]: https://github.com/sunbird-tools/sunbird
+[fenix]: https://github.com/nix-community/fenix
+
 ## Apple Silicon
 
-`sources-darwin.json` pins the macOS ARM64 Phoenix 2233 archive and the [Sunbird PR #67][macos-pr] loader source separately from the Linux `sources.json` update schedule:
+`sources-darwin.json` pins the macOS ARM64 Phoenix archive:
 
 - `packages.aarch64-darwin.phoenix` ships the stock signed `Discord Phoenix.app` with Discord's original signature and hardened runtime verified at build time.
-- `packages.aarch64-darwin.sunbird-loader` builds `libphoenix.dylib` from `cocomeshy/sunbird` (PR #67), runs the upstream macOS crate tests (`phoenix-hook`, `phoenix-sigs`, `phoenix-ui-desktop`), and ad-hoc signs the dylib.
 - `packages.aarch64-darwin.sunbird` (default) builds an ad-hoc re-signed `Applications/Sunbird.app` from `phoenix` with `Sunbird.icns` and `LSEnvironment.DYLD_INSERT_LIBRARIES` pointing at `sunbird-loader`, plus `Applications/Sunbird (access gate only).app`, `bin/sunbird`, and `bin/sunbird-gate-only`. Helpers and frameworks inside the bundle keep Discord's signatures, and the stock `phoenix` output stays untouched.
 - `packages.aarch64-darwin.sunbird-mutable` keeps a self-updating copy under `~/Library/Application Support/Sunbird` like `scripts/sunbird-macos.sh`, falling back to the store-built `sunbird-loader` when offline.
-
-[macos-pr]: https://github.com/sunbird-tools/sunbird/pull/67
 
 ## How the preload works
 
@@ -73,21 +84,19 @@ On macOS, `Discord Phoenix.app` ships with the hardened runtime, which ignores `
 
 ## Updating
 
-Nothing binary lives in this repo. `sources.json` holds URLs and hashes for Linux; `sources-darwin.json` holds the macOS Phoenix archive and PR #67 loader source pin. Nix fetches everything at build time.
+Nothing binary lives in this repo. `sources.json` and `sources-darwin.json` hold the Phoenix archive URLs and hashes; `sources-loader.json` holds the loader source pin. Nix fetches everything at build time.
 
 ```sh
-./update.sh   # scrape sunbird.tools + version.json + PR #67, rewrite sources*.json if anything changed
+./update.sh   # scrape sunbird.tools + version.json, rewrite sources*.json if anything changed
 ```
 
 - Phoenix: build number, URL and SHA-256 come from the sunbird.tools page for both Linux and Apple Silicon. The files themselves come from a separate mirror, so Nix checks one source against the other.
-- Loader (Linux): Sunbird publishes no hash, so the script downloads it once and hashes it (trust on first use).
-- Loader (Apple Silicon): tracks [Sunbird PR #67][macos-pr] (and falls over to `sunbird-tools/sunbird` `main` once merged), prefetching the source archive and `sunhook-sys` git dependency hash from `Cargo.lock`.
+- Loader: `version.json` names the released loader as `<UTC commit date>-<short hash>`. The script resolves the hash to the `sunbird-tools/sunbird` commit, refuses it unless the commit date matches, and prefetches the source archive and the `sunhook-sys` git dependency from `Cargo.lock`.
 
-`.github/workflows/update.yml` runs this every 30 minutes, verifies the updated hashes through Nix, and opens a PR touching only `sources.json` and/or `sources-darwin.json`.
+`.github/workflows/update.yml` runs this every 30 minutes, verifies the updated hashes through Nix (a new loader is compiled for Linux), and opens a PR touching only `sources*.json`.
 
 ## Known limits
 
-- The Linux loader URL is unversioned and the file changes every release. A pinned hash only builds while upstream still serves that exact file or it is already in your store. CI narrows the gap but cannot close it without mirroring the file. Between upstream's release and your merge, a fresh build fails with a hash mismatch: merge the PR, or use `sunbird-mutable`.
 - Upstream's launcher kills an already running Phoenix that was started without Sunbird. This one does not: quit the plain client first.
 - In-app "Apply Updates" in Sunbird cannot replace the store copy in `pinned` mode. Use `sunbird-mutable` if you want that.
 - On macOS, stripping Discord's restricted entitlements on the ad-hoc signed copy means macOS keychain/app-group sharing with stock Discord Phoenix is unavailable, so Sunbird may ask you to log in once.
