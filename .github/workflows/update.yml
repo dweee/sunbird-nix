@@ -123,7 +123,17 @@ jobs:
               '
             fi
           fi
-          nix flake check --no-build --all-systems
+          # `nix flake check --no-build --all-systems` refuses the macOS
+          # loader: reading its Cargo.lock needs an aarch64-darwin source
+          # fetch, which `--no-build` will not run on this Linux runner.
+          # `nix eval` performs it, so evaluate the macOS outputs that way.
+          nix flake check --no-build
+          for attr in $(nix eval --raw .#packages.aarch64-darwin --apply 'ps: builtins.concatStringsSep " " (builtins.attrNames ps)'); do
+            nix eval --raw ".#packages.aarch64-darwin.$attr.drvPath" >/dev/null
+          done
+          for attr in $(nix eval --raw .#apps.aarch64-darwin --apply 'as: builtins.concatStringsSep " " (builtins.attrNames as)'); do
+            nix eval --raw ".#apps.aarch64-darwin.$attr.program" >/dev/null
+          done
 
       - name: Open pull request
         if: steps.update.outputs.changed == 'true'
