@@ -17,6 +17,25 @@ let
       hash
       ;
   };
+
+  # sunhook-sys's build script compiles shadowhook from ../../shadowhook, a
+  # sibling of the crate in the sunhook repository. Cargo vendors only the
+  # crate, so fetch the same revision Cargo.lock names (sunhookHash is the hash
+  # of that whole checkout) and put shadowhook where the build script looks.
+  sunhookLock = lib.findFirst (
+    pkg: pkg.name == "sunhook-sys"
+  ) (throw "sunhook-sys not found in Cargo.lock") (lib.importTOML "${src}/Cargo.lock").package;
+  sunhookParts =
+    let
+      parts = builtins.match "git\\+https://github\\.com/([^/]+)/([^/?#]+)(\\?[^#]*)?#([0-9a-f]+)" sunhookLock.source;
+    in
+    if parts == null then throw "unexpected sunhook-sys source: ${sunhookLock.source}" else parts;
+  sunhookSrc = fetchFromGitHub {
+    owner = builtins.elemAt sunhookParts 0;
+    repo = lib.removeSuffix ".git" (builtins.elemAt sunhookParts 1);
+    rev = builtins.elemAt sunhookParts 3;
+    hash = source.sunhookHash;
+  };
 in
 rustPlatform.buildRustPackage {
   pname = "sunbird-loader";
@@ -33,6 +52,13 @@ rustPlatform.buildRustPackage {
   buildInputs = [
     sqlite
   ];
+
+  # Runs in $NIX_BUILD_TOP, next to the copied cargo-vendor-dir.
+  postUnpack = ''
+    if [ -d ${sunhookSrc}/shadowhook ]; then
+      ln -s ${sunhookSrc}/shadowhook shadowhook
+    fi
+  '';
 
   # crates/runtime/build.rs reads PHOENIX_VERSION from `git log`, falling back
   # to "0" when built from a source archive without .git.
