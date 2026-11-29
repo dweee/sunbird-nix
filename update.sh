@@ -4,9 +4,10 @@
 # upstream. No binaries are stored in the repo, only URLs/revisions and hashes;
 # Nix fetches everything at build time.
 #
-# Phoenix: build number, URL and SHA-256 are scraped from sunbird.tools for
+# Phoenix: build ID, URL and SHA-256 are scraped from sunbird.tools for
 #          both linux-x64 and macos-arm64 (the hash comes from Sunbird, the
-#          file from the mirror, so Nix checks one against the other).
+#          file from the mirror, so Nix checks one against the other). Build
+#          IDs are not always numbers: Linux builds are named like gbd95647.
 # Linux loader: version from assets.sunbird.tools/version.json. Sunbird
 #          publishes no hash for it, so the file is downloaded once and hashed
 #          (trust on first use).
@@ -39,8 +40,8 @@ html=$(curl -fsSL --proto =https "$page")
 import re, sys
 s = sys.stdin.read()
 for label, pat in [
-    ("linux-x64 AppImage", r"https://dl\.redeem\.saarland/desktop/(\d+)/linux-x64\.AppImage"),
-    ("macos-arm64 zip", r"https://dl\.redeem\.saarland/desktop/(\d+)/macos-arm64\.zip"),
+    ("linux-x64 AppImage", r"https://dl\.redeem\.saarland/desktop/([0-9A-Za-z][0-9A-Za-z._-]*)/linux-x64\.AppImage"),
+    ("macos-arm64 zip", r"https://dl\.redeem\.saarland/desktop/([0-9A-Za-z][0-9A-Za-z._-]*)/macos-arm64\.zip"),
 ]:
     m = re.search(pat, s)
     if not m:
