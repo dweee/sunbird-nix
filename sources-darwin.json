@@ -5,11 +5,11 @@
     "hash": "sha256-Bpxj44G7QaJTlGgSlJuNf64J5Dvj+GZGbPvZ21PUP2g="
   },
   "loader": {
-    "version": "2026.11.26.2334-423f78a",
-    "owner": "cocomeshy",
+    "version": "2026.11.29.0805-de6b789",
+    "owner": "sunbird-tools",
     "repo": "sunbird",
-    "rev": "423f78ae10378548369ce925433c4cea137204f1",
-    "hash": "sha256-bkPT0ygd3x6StRdjG7yUckzTbiOvzKh35kzKp1AHbsA=",
-    "sunhookHash": "sha256-wlIWAj8A5tiJy/fY7SJHVh4g4FgE9QPxFxBDNgfW/14="
+    "rev": "de6b78909907d40f4e5d3adf45d34f5cc2fbc05c",
+    "hash": "sha256-wGbaTh+5cZVeCBnl0z+by6Yj2Wnoyc3RUTIZOR6rgPc=",
+    "sunhookHash": "sha256-Z8UKXlsj8iEl53wKSglV8RmFXtBK+hkdhoQbIOeGJhA="
   }
 }
