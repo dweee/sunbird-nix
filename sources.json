@@ -1,12 +1,12 @@
 {
   "phoenix": {
-    "version": "2233",
-    "url": "https://dl.redeem.saarland/desktop/2233/linux-x64.AppImage",
-    "hash": "sha256-c4CO5T2i7w3JhFcYQL7A7TMR+p4u8SNsoBxc2C9Vmr4="
+    "version": "gbd95647",
+    "url": "https://dl.redeem.saarland/desktop/gbd95647/linux-x64.AppImage",
+    "hash": "sha256-jEy1dz406NXFEW2OghzMUebBl4Y2cE8hQ2AGNhQrBZw="
   },
   "loader": {
-    "version": "2026.11.26.2140-47990f4",
+    "version": "2026.11.28.2235-23fa1ac",
     "url": "https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so",
-    "hash": "sha256-Pm34CKy8EP/Ap0o7C/j7wLLteZGWfQIErt+I3HUYFn8="
+    "hash": "sha256-2K/UIekDL8/KCDc8wVCFPF5o8+QTLg72dkWfzpRpFt0="
   }
 }
