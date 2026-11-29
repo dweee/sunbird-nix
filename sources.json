@@ -3,10 +3,5 @@
     "version": "gbd95647",
     "url": "https://dl.redeem.saarland/desktop/gbd95647/linux-x64.AppImage",
     "hash": "sha256-jEy1dz406NXFEW2OghzMUebBl4Y2cE8hQ2AGNhQrBZw="
-  },
-  "loader": {
-    "version": "2026.11.28.2235-23fa1ac",
-    "url": "https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so",
-    "hash": "sha256-2K/UIekDL8/KCDc8wVCFPF5o8+QTLg72dkWfzpRpFt0="
   }
 }
