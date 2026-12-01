@@ -4,5 +4,9 @@
   "repo": "sunbird",
   "rev": "23fa1ac34cf53e6f8e7d27172c230091d7a161cd",
   "hash": "sha256-vnMM1fEiAa1S2mTnK9t6FXy4Dg5D4VYIWQRvVvhty3c=",
-  "sunhookHash": "sha256-1LAUT+sOabGX9kKrscrE06UUnwGAX41mUAOOI6S4ZHo="
+  "sunhookHash": "sha256-1LAUT+sOabGX9kKrscrE06UUnwGAX41mUAOOI6S4ZHo=",
+  "sunhookOwner": "sunbird-tools",
+  "sunhookRepo": "sunhook",
+  "sunhookRev": "21aacda5e0937dc01a8055198ceb037ec11fa052",
+  "cargoHash": "sha256-NwyEvUJORa7IHYeKodyop7IabGYtGGUBbDefUMTyUSI="
 }

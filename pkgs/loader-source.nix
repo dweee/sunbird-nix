@@ -19,20 +19,15 @@ let
 
   # sunhook-sys's build script compiles shadowhook from ../../shadowhook, a
   # sibling of the crate in the sunhook repository. Cargo vendors only the
-  # crate, so fetch the same revision Cargo.lock names (sunhookHash is the hash
-  # of that whole checkout) and put shadowhook where the build script looks.
-  sunhookLock = lib.findFirst (
-    pkg: pkg.name == "sunhook-sys"
-  ) (throw "sunhook-sys not found in Cargo.lock") (lib.importTOML "${src}/Cargo.lock").package;
-  sunhookParts =
-    let
-      parts = builtins.match "git\\+https://github\\.com/([^/]+)/([^/?#]+)(\\?[^#]*)?#([0-9a-f]+)" sunhookLock.source;
-    in
-    if parts == null then throw "unexpected sunhook-sys source: ${sunhookLock.source}" else parts;
+  # crate, so fetch the revision Cargo.lock names (sunhookHash is the hash of
+  # that whole checkout) and put shadowhook where the build script looks.
+  # update.sh copies that revision and the vendor hash into
+  # sources-loader.json, so evaluation never reads the fetched Cargo.lock
+  # (import-from-derivation, which Flakey's builders disallow).
   sunhookSrc = fetchFromGitHub {
-    owner = builtins.elemAt sunhookParts 0;
-    repo = lib.removeSuffix ".git" (builtins.elemAt sunhookParts 1);
-    rev = builtins.elemAt sunhookParts 3;
+    owner = loader.sunhookOwner;
+    repo = loader.sunhookRepo;
+    rev = loader.sunhookRev;
     hash = loader.sunhookHash;
   };
 in
@@ -56,22 +51,30 @@ in
     inherit (loader) version;
     inherit src;
 
-    cargoLock = {
-      lockFile = "${src}/Cargo.lock";
-      outputHashes = {
-        "sunhook-sys-0.1.0" = loader.sunhookHash;
-      };
-    };
+    inherit (loader) cargoHash;
 
     # rusqlite's `bundled` feature compiles SQLite into the loader, as in
     # upstream's builds. cargoSetupHook would otherwise export
     # LIBSQLITE3_SYS_USE_PKG_CONFIG=1 (and friends) and link the system library.
     dontCargoUseSystemLibs = true;
 
-    # Runs in $NIX_BUILD_TOP, next to the copied cargo-vendor-dir.
-    postUnpack = ''
-      if [ -d ${sunhookSrc}/shadowhook ]; then
-        ln -s ${sunhookSrc}/shadowhook shadowhook
+    # sunhook-sys's build script reads <crate>/../../shadowhook. Link it there
+    # in the vendor copy cargoSetupHook made in $NIX_BUILD_TOP during postUnpack
+    # (fetchCargoVendor nests git crates one level down, under source-git-<n>/).
+    # The hook unsets $cargoDepsCopy after postPatch, so find the copy by name.
+    preConfigure = ''
+      vendor="$NIX_BUILD_TOP/$(stripHash "$cargoDeps")"
+      linked=
+      for crate in "$vendor"/sunhook-sys-* "$vendor"/*/sunhook-sys-*; do
+        [ -d "$crate" ] || continue
+        parent=$(dirname "$(dirname "$crate")")
+        chmod u+w "$parent"
+        ln -sfn ${sunhookSrc}/shadowhook "$parent/shadowhook"
+        linked=1
+      done
+      if [ -z "$linked" ]; then
+        echo "sunhook-sys crate not found in $vendor" >&2
+        exit 1
       fi
     '';
 
