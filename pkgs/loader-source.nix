@@ -59,11 +59,13 @@ in
     dontCargoUseSystemLibs = true;
 
     # sunhook-sys's build script reads <crate>/../../shadowhook. Link it there
-    # in the vendor copy cargoSetupHook made during postUnpack (fetchCargoVendor
-    # nests git crates one level down, under source-git-<n>/).
+    # in the vendor copy cargoSetupHook made in $NIX_BUILD_TOP during postUnpack
+    # (fetchCargoVendor nests git crates one level down, under source-git-<n>/).
+    # The hook unsets $cargoDepsCopy after postPatch, so find the copy by name.
     preConfigure = ''
+      vendor="$NIX_BUILD_TOP/$(stripHash "$cargoDeps")"
       linked=
-      for crate in "$cargoDepsCopy"/sunhook-sys-* "$cargoDepsCopy"/*/sunhook-sys-*; do
+      for crate in "$vendor"/sunhook-sys-* "$vendor"/*/sunhook-sys-*; do
         [ -d "$crate" ] || continue
         parent=$(dirname "$(dirname "$crate")")
         chmod u+w "$parent"
@@ -71,7 +73,7 @@ in
         linked=1
       done
       if [ -z "$linked" ]; then
-        echo "sunhook-sys crate not found in $cargoDepsCopy" >&2
+        echo "sunhook-sys crate not found in $vendor" >&2
         exit 1
       fi
     '';
