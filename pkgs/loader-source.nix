@@ -19,20 +19,15 @@ let
 
   # sunhook-sys's build script compiles shadowhook from ../../shadowhook, a
   # sibling of the crate in the sunhook repository. Cargo vendors only the
-  # crate, so fetch the same revision Cargo.lock names (sunhookHash is the hash
-  # of that whole checkout) and put shadowhook where the build script looks.
-  sunhookLock = lib.findFirst (
-    pkg: pkg.name == "sunhook-sys"
-  ) (throw "sunhook-sys not found in Cargo.lock") (lib.importTOML "${src}/Cargo.lock").package;
-  sunhookParts =
-    let
-      parts = builtins.match "git\\+https://github\\.com/([^/]+)/([^/?#]+)(\\?[^#]*)?#([0-9a-f]+)" sunhookLock.source;
-    in
-    if parts == null then throw "unexpected sunhook-sys source: ${sunhookLock.source}" else parts;
+  # crate, so fetch the revision Cargo.lock names (sunhookHash is the hash of
+  # that whole checkout) and put shadowhook where the build script looks.
+  # update.sh copies that revision and the vendor hash into
+  # sources-loader.json, so evaluation never reads the fetched Cargo.lock
+  # (import-from-derivation, which Flakey's builders disallow).
   sunhookSrc = fetchFromGitHub {
-    owner = builtins.elemAt sunhookParts 0;
-    repo = lib.removeSuffix ".git" (builtins.elemAt sunhookParts 1);
-    rev = builtins.elemAt sunhookParts 3;
+    owner = loader.sunhookOwner;
+    repo = loader.sunhookRepo;
+    rev = loader.sunhookRev;
     hash = loader.sunhookHash;
   };
 in
@@ -56,12 +51,7 @@ in
     inherit (loader) version;
     inherit src;
 
-    cargoLock = {
-      lockFile = "${src}/Cargo.lock";
-      outputHashes = {
-        "sunhook-sys-0.1.0" = loader.sunhookHash;
-      };
-    };
+    inherit (loader) cargoHash;
 
     # rusqlite's `bundled` feature compiles SQLite into the loader, as in
     # upstream's builds. cargoSetupHook would otherwise export

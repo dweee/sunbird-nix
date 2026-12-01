@@ -13,7 +13,9 @@
 #          <UTC commit date>-<short hash>. The short hash is resolved to the
 #          sunbird-tools/sunbird commit, its date is checked against the
 #          version, and the GitHub source archive and the sunhook-sys git
-#          dependency from Cargo.lock are prefetched.
+#          dependency from Cargo.lock are prefetched. The sunhook revision and
+#          the cargo vendor hash are recorded so evaluation never reads the
+#          fetched Cargo.lock.
 #
 # Exit code 0 with "unchanged" on stdout means there was nothing to do.
 set -euo pipefail
@@ -104,10 +106,33 @@ sys.exit("sunhook-sys git source not found in Cargo.lock")
   sunhook_hash=$(nix --extra-experimental-features "nix-command flakes" flake prefetch --json \
     "git+${sunhook_url}?rev=${sunhook_rev}" | jq -er .hash)
 
+  if ! [[ "$sunhook_url" =~ ^https://github\.com/([^/]+)/([^/?#]+)$ ]]; then
+    echo "unexpected sunhook-sys source: $sunhook_url" >&2
+    exit 1
+  fi
+  sunhook_owner=${BASH_REMATCH[1]}
+  sunhook_repo=${BASH_REMATCH[2]%.git}
+
+  # The vendored crate set, hashed with the nixpkgs this flake locks. Recording
+  # it (and the sunhook revision above) keeps evaluation free of reads from the
+  # fetched source.
+  nixpkgs_ref=$(jq -er '.nodes[.nodes.root.inputs.nixpkgs].locked | "github:\(.owner)/\(.repo)/\(.rev)"' flake.lock)
+  cargo_hash=$(nix --extra-experimental-features "nix-command flakes" build --no-link --impure --expr "
+    let pkgs = import (builtins.getFlake \"${nixpkgs_ref}\") { system = builtins.currentSystem; };
+    in pkgs.rustPlatform.fetchCargoVendor { src = ${loader_store_path}; hash = pkgs.lib.fakeHash; }
+  " 2>&1 | sed -n 's/^ *got: *\(sha256-[A-Za-z0-9+\/=]*\)$/\1/p' | head -n1 || true)
+  if [ -z "$cargo_hash" ]; then
+    echo "could not compute the loader's cargo vendor hash" >&2
+    exit 1
+  fi
+
   new_loader=$(jq -n \
     --arg v "$loader_ver" --arg o "${loader_repo%%/*}" --arg r "${loader_repo#*/}" \
     --arg rev "$loader_rev" --arg h "$loader_hash" --arg sh "$sunhook_hash" \
-    '{version: $v, owner: $o, repo: $r, rev: $rev, hash: $h, sunhookHash: $sh}')
+    --arg so "$sunhook_owner" --arg sr "$sunhook_repo" --arg srev "$sunhook_rev" \
+    --arg ch "$cargo_hash" \
+    '{version: $v, owner: $o, repo: $r, rev: $rev, hash: $h, sunhookHash: $sh,
+      sunhookOwner: $so, sunhookRepo: $sr, sunhookRev: $srev, cargoHash: $ch}')
 fi
 
 changed=false
