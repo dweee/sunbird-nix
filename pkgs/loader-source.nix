@@ -58,10 +58,21 @@ in
     # LIBSQLITE3_SYS_USE_PKG_CONFIG=1 (and friends) and link the system library.
     dontCargoUseSystemLibs = true;
 
-    # Runs in $NIX_BUILD_TOP, next to the copied cargo-vendor-dir.
-    postUnpack = ''
-      if [ -d ${sunhookSrc}/shadowhook ]; then
-        ln -s ${sunhookSrc}/shadowhook shadowhook
+    # sunhook-sys's build script reads <crate>/../../shadowhook. Link it there
+    # in the vendor copy cargoSetupHook made during postUnpack (fetchCargoVendor
+    # nests git crates one level down, under source-git-<n>/).
+    preConfigure = ''
+      linked=
+      for crate in "$cargoDepsCopy"/sunhook-sys-* "$cargoDepsCopy"/*/sunhook-sys-*; do
+        [ -d "$crate" ] || continue
+        parent=$(dirname "$(dirname "$crate")")
+        chmod u+w "$parent"
+        ln -sfn ${sunhookSrc}/shadowhook "$parent/shadowhook"
+        linked=1
+      done
+      if [ -z "$linked" ]; then
+        echo "sunhook-sys crate not found in $cargoDepsCopy" >&2
+        exit 1
       fi
     '';
 
