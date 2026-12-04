@@ -1,7 +1,7 @@
 {
   "phoenix": {
-    "version": "2233",
-    "url": "https://dl.redeem.saarland/desktop/2233/macos-arm64.zip",
-    "hash": "sha256-Bpxj44G7QaJTlGgSlJuNf64J5Dvj+GZGbPvZ21PUP2g="
+    "version": "gd033504",
+    "url": "https://dl.redeem.saarland/desktop/gd033504/macos-arm64.zip",
+    "hash": "sha256-BjbTnSh0aUHnqPkukxiINw2B5IpCbwLLFV/ivLp5/+4="
   }
 }
