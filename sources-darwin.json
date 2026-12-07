@@ -1,7 +1,7 @@
 {
   "phoenix": {
-    "version": "2233",
-    "url": "https://dl.redeem.saarland/desktop/2233/macos-arm64.zip",
-    "hash": "sha256-Bpxj44G7QaJTlGgSlJuNf64J5Dvj+GZGbPvZ21PUP2g="
+    "version": "0.1.0.2498",
+    "url": "https://development.dl2.discordapp.net/distro/phoenix/development/osx/arm64/2.0.1/full.distro",
+    "hash": "sha256-nu2rxJWc9BzCgVJLWpBsUr7pM9IVmzINWgzXo4WRqYI="
   }
 }

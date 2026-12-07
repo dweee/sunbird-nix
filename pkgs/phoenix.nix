@@ -1,8 +1,11 @@
 {
   lib,
   appimageTools,
+  brotli,
   fetchurl,
+  gnutar,
   makeDesktopItem,
+  runCommand,
   sources,
   # Override with an already-extracted tree (used by tests, or a local AppImage).
   contentsOverride ? null,
@@ -14,14 +17,26 @@ let
 
   src = fetchurl {
     inherit (sources.phoenix) url hash;
-    name = "phoenix-${version}.AppImage";
+    name = "phoenix-${version}.distro";
   };
 
   contents =
     if contentsOverride != null then
       contentsOverride
     else
-      appimageTools.extract { inherit pname version src; };
+      runCommand "phoenix-${version}-contents"
+        {
+          nativeBuildInputs = [
+            brotli
+            gnutar
+          ];
+        }
+        ''
+          mkdir -p "$out/usr"
+          brotli -dc "${src}" | tar -x -C "$out/usr" --strip-components=1 files
+          printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/discord-phoenix" "$@"\n' > "$out/AppRun"
+          chmod +x "$out/AppRun"
+        '';
 
   desktopItem = makeDesktopItem {
     name = pname;
