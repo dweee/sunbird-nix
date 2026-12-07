@@ -21,7 +21,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-page=${SUNBIRD_PAGE:-https://sunbird.tools/}
+manifest=${SUNBIRD_MANIFEST:-https://update.sunbird.tools/discord.json}
 site=${SUNBIRD_SITE:-https://assets.sunbird.tools}
 loader_repo=${SUNBIRD_LOADER_REPO:-sunbird-tools/sunbird}
 
@@ -33,24 +33,28 @@ gh_api() {
   curl -fsSL --proto =https "${headers[@]}" "$1"
 }
 
-html=$(curl -fsSL --proto =https "$page")
+manifest_json=$(curl -fsSL --proto =https "$manifest")
 {
   read -r linux_build linux_url linux_hex
   read -r darwin_build darwin_url darwin_hex
-} < <(printf %s "$html" | python3 -I -c '
-import re, sys
-s = sys.stdin.read()
-for label, pat in [
-    ("linux-x64 AppImage", r"https://dl\.redeem\.saarland/desktop/([0-9A-Za-z][0-9A-Za-z._-]*)/linux-x64\.AppImage"),
-    ("macos-arm64 zip", r"https://dl\.redeem\.saarland/desktop/([0-9A-Za-z][0-9A-Za-z._-]*)/macos-arm64\.zip"),
-]:
-    m = re.search(pat, s)
-    if not m:
-        sys.exit(f"no {label} link on the page")
-    h = re.search(r"\b[0-9a-f]{64}\b", s[m.end():m.end() + 2000])
-    if not h:
-        sys.exit(f"no SHA-256 next to the {label} link")
-    print(m.group(1), m.group(0), h.group(0))
+} < <(printf %s "$manifest_json" | python3 -I -c '
+import json, re, sys
+data = json.load(sys.stdin)
+distros = data.get("distros") or {}
+for key in ("linux-x86_64", "macos-aarch64"):
+    entry = distros.get(key)
+    if not isinstance(entry, dict):
+        sys.exit(f"missing distro entry {key}")
+    version = str(entry.get("version") or "")
+    url = str(entry.get("url") or "")
+    sha = str(entry.get("sha256") or "")
+    if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z._-]*", version):
+        sys.exit(f"invalid version for {key}: {version}")
+    if not url.startswith("https://"):
+        sys.exit(f"non-https url for {key}: {url}")
+    if not re.fullmatch(r"[0-9a-f]{64}", sha):
+        sys.exit(f"invalid sha256 for {key}: {sha}")
+    print(version, url, sha)
 ')
 
 linux_phoenix_hash=$(nix --extra-experimental-features nix-command hash convert --hash-algo sha256 --to sri "$linux_hex")

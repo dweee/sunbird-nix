@@ -1,7 +1,7 @@
 {
   "phoenix": {
-    "version": "gbd95647",
-    "url": "https://dl.redeem.saarland/desktop/gbd95647/linux-x64.AppImage",
-    "hash": "sha256-jEy1dz406NXFEW2OghzMUebBl4Y2cE8hQ2AGNhQrBZw="
+    "version": "0.1.0.2498",
+    "url": "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/2.0.1/full.distro",
+    "hash": "sha256-HBLOjhvHxbapC8wt4s+F9R3gOUfHZTjxF+Q3zo+lI9c="
   }
 }
