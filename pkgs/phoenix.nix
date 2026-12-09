@@ -70,6 +70,13 @@ appimageTools.wrapAppImage {
       libnotify
       libva # hardware video decode
       pipewire # Wayland screen sharing
+      # The client plays message videos through the system's GStreamer first.
+      # appimageTools only brings the core, base and ugly plugin sets, which
+      # have no MP4 demuxer, H.264 parser, VA decoder, AAC decoder or HTTP
+      # source, so every video fell through to the client's built-in player.
+      gst_all_1.gst-plugins-good # isomp4, matroska, soup, audioparsers
+      gst_all_1.gst-plugins-bad # va, videoparsersbad, hls
+      gst_all_1.gst-libav # AAC, software H.264
     ];
 
   # Sourced inside the bubblewrap sandbox right before the AppImage runs.
