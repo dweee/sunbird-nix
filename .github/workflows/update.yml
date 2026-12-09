@@ -8,7 +8,8 @@ name: update sources
 # The PR is opened with GITHUB_TOKEN, so GitHub holds its own `check` run for
 # manual approval. The builds below are the gate instead: `merge` only runs
 # when they pass, and it merges exactly the commit they built. The macOS
-# package is not built here.
+# package is not part of that gate, because hosted macOS runners are not always
+# available: `merge` starts `check` on master afterwards, which builds it.
 
 on:
   schedule:
@@ -174,6 +175,7 @@ jobs:
       (needs.linux-arm.result == 'success' || needs.linux-arm.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -183,3 +185,9 @@ jobs:
           NUMBER: ${{ needs.update.outputs.number }}
           HEAD: ${{ needs.update.outputs.head }}
         run: gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$HEAD"
+
+      # A merge made with GITHUB_TOKEN does not trigger `check` on its own.
+      - name: Check master, including the macOS build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run check.yml --repo "$GITHUB_REPOSITORY" --ref master
