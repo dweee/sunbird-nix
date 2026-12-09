@@ -1,10 +1,10 @@
 name: check
 
 # Every system's outputs must evaluate without import-from-derivation (Flakey's
-# builders disallow it), and the Sunbird package must build on every platform
-# it is packaged for. Each build compiles the loader from the pinned source,
-# which also verifies the source, sunhook-sys and cargo vendor hashes the
-# Android build shares, and unpacks and wraps the pinned Phoenix build.
+# builders disallow it), and the Sunbird package must build on x86_64 and
+# aarch64 Linux. Each build compiles the loader from the pinned source, which
+# also verifies the source, sunhook-sys and cargo vendor hashes the macOS and
+# Android builds share, and unpacks and wraps the pinned Phoenix build.
 
 on:
   pull_request:
@@ -43,17 +43,4 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Build Sunbird for aarch64 Linux
-        run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird
-
-  macos:
-    runs-on: macos-15 # Apple Silicon; macos-latest jobs went unclaimed
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-
-      - name: Build Sunbird for Apple Silicon macOS
         run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird

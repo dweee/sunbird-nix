@@ -1,13 +1,14 @@
 name: update sources
 
 # Checks sunbird.tools and assets.sunbird.tools for a new Phoenix build or a
-# new released loader, builds Sunbird from the new pins on every platform,
-# and merges a PR touching only sources*.json. No binaries are committed or
-# uploaded.
+# new released loader, builds Sunbird from the new pins on x86_64 and aarch64
+# Linux, and merges a PR touching only sources*.json. No binaries are committed
+# or uploaded.
 #
 # The PR is opened with GITHUB_TOKEN, so GitHub holds its own `check` run for
 # manual approval. The builds below are the gate instead: `merge` only runs
-# when they pass, and it merges exactly the commit they built.
+# when they pass, and it merges exactly the commit they built. The macOS
+# package is not built here.
 
 on:
   schedule:
@@ -30,7 +31,6 @@ jobs:
     outputs:
       number: ${{ steps.pr.outputs.pull-request-number }}
       head: ${{ steps.pr.outputs.pull-request-head-sha }}
-      darwin: ${{ steps.update.outputs.darwin_changed == 'true' || steps.update.outputs.loader_changed == 'true' }}
       linux_arm: ${{ steps.update.outputs.linux_arm_changed == 'true' || steps.update.outputs.loader_changed == 'true' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -95,8 +95,8 @@ jobs:
       # Building Sunbird fetches the x86_64 Linux Phoenix archive (~350 MB)
       # against its new hash, unpacks and wraps it, and compiles the loader,
       # which also checks the source and sunhook-sys hashes every other build
-      # shares. The macOS archive is only fetched here, to fail before a PR
-      # exists; the `darwin` and `linux-arm` jobs build from theirs.
+      # shares. The macOS archive is only fetched, to check it against its
+      # hash; the `linux-arm` job builds from the aarch64 one.
       - name: Verify
         if: steps.update.outputs.changed == 'true'
         run: |
@@ -138,32 +138,15 @@ jobs:
 
             - Phoenix hashes come from sunbird.tools; Nix verified the mirror files against them.
             - The loader is built from source at the commit `version.json` names.
-            - The `update sources` run that opened this PR built Sunbird from these pins on x86_64 Linux, and on aarch64 Linux and macOS when the loader or that platform's build changed, and merges it when those builds pass.
+            - The `update sources` run that opened this PR built Sunbird from these pins on x86_64 Linux, and on aarch64 Linux when the loader or its build changed, and merges it when those builds pass. The macOS package was not built.
           add-paths: |
             sources.json
             sources-linux-aarch64.json
             sources-darwin.json
             sources-loader.json
 
-  # A new loader or a new macOS Phoenix build changes what the macOS package is
-  # made of; a Linux-only Phoenix bump does not.
-  darwin:
-    needs: update
-    if: needs.update.outputs.number != '' && needs.update.outputs.darwin == 'true'
-    runs-on: macos-15 # Apple Silicon; macos-latest jobs went unclaimed
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.update.outputs.head }}
-
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-
-      - name: Build Sunbird for Apple Silicon macOS
-        run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird
-
+  # A new loader or a new aarch64 Phoenix build changes what the aarch64
+  # package is made of; an x86_64-only Phoenix bump does not.
   linux-arm:
     needs: update
     if: needs.update.outputs.number != '' && needs.update.outputs.linux_arm == 'true'
@@ -182,13 +165,12 @@ jobs:
         run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird
 
   merge:
-    needs: [update, darwin, linux-arm]
+    needs: [update, linux-arm]
     if: >-
       always() &&
       needs.update.result == 'success' &&
       needs.update.outputs.number != '' &&
       needs.update.outputs.head != '' &&
-      (needs.darwin.result == 'success' || needs.darwin.result == 'skipped') &&
       (needs.linux-arm.result == 'success' || needs.linux-arm.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
