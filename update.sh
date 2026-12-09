@@ -1,7 +1,8 @@
 #!/usr/bin/env nix-shell
 #!nix-shell -i bash -p curl jq python3 nix git
-# Refresh sources.json (Linux Phoenix), sources-darwin.json (Apple Silicon
-# Phoenix) and sources-loader.json (the loader source every platform builds)
+# Refresh sources.json (x86_64 Linux Phoenix), sources-linux-aarch64.json
+# (aarch64 Linux Phoenix), sources-darwin.json (Apple Silicon Phoenix) and
+# sources-loader.json (the loader source every platform builds)
 # from upstream. No binaries are stored in the repo, only URLs/revisions and
 # hashes; Nix fetches everything at build time.
 #
@@ -36,12 +37,13 @@ gh_api() {
 manifest_json=$(curl -fsSL --proto =https "$manifest")
 {
   read -r linux_build linux_url linux_hex
+  read -r linux_arm_build linux_arm_url linux_arm_hex
   read -r darwin_build darwin_url darwin_hex
 } < <(printf %s "$manifest_json" | python3 -I -c '
 import json, re, sys
 data = json.load(sys.stdin)
 distros = data.get("distros") or {}
-for key in ("linux-x86_64", "macos-aarch64"):
+for key in ("linux-x86_64", "linux-aarch64", "macos-aarch64"):
     entry = distros.get(key)
     if not isinstance(entry, dict):
         sys.exit(f"missing distro entry {key}")
@@ -58,9 +60,12 @@ for key in ("linux-x86_64", "macos-aarch64"):
 ')
 
 linux_phoenix_hash=$(nix --extra-experimental-features nix-command hash convert --hash-algo sha256 --to sri "$linux_hex")
+linux_arm_phoenix_hash=$(nix --extra-experimental-features nix-command hash convert --hash-algo sha256 --to sri "$linux_arm_hex")
 darwin_phoenix_hash=$(nix --extra-experimental-features nix-command hash convert --hash-algo sha256 --to sri "$darwin_hex")
 
 new_linux=$(jq -n --arg pv "$linux_build" --arg pu "$linux_url" --arg ph "$linux_phoenix_hash" \
+  '{phoenix: {version: $pv, url: $pu, hash: $ph}}')
+new_linux_arm=$(jq -n --arg pv "$linux_arm_build" --arg pu "$linux_arm_url" --arg ph "$linux_arm_phoenix_hash" \
   '{phoenix: {version: $pv, url: $pu, hash: $ph}}')
 new_darwin=$(jq -n --arg pv "$darwin_build" --arg pu "$darwin_url" --arg ph "$darwin_phoenix_hash" \
   '{phoenix: {version: $pv, url: $pu, hash: $ph}}')
@@ -143,6 +148,12 @@ changed=false
 if [ "$new_linux" != "$(jq . sources.json)" ]; then
   printf '%s\n' "$new_linux" >sources.json
   echo "phoenix: $linux_build ($linux_phoenix_hash)"
+  changed=true
+fi
+
+if [ "$new_linux_arm" != "$(jq . sources-linux-aarch64.json)" ]; then
+  printf '%s\n' "$new_linux_arm" >sources-linux-aarch64.json
+  echo "linux arm64 phoenix: $linux_arm_build ($linux_arm_phoenix_hash)"
   changed=true
 fi
 

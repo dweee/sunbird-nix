@@ -103,7 +103,10 @@ appimageTools.wrapAppImage {
     description = "Phoenix desktop client (third-party mirror build)";
     homepage = "https://sunbird.tools";
     license = lib.licenses.unfree;
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+    ];
     mainProgram = pname;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };

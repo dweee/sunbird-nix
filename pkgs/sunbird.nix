@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   symlinkJoin,
   writeShellScriptBin,
   makeDesktopItem,
@@ -35,7 +36,7 @@ let
       ${gnused}/bin/sed -n 's/.*"loader": *"\([^"]*\)".*/\1/p')
     if [ -n "$version" ] && [ "$version" != "$(cat "$home/version" 2>/dev/null)" ]; then
       tmp=$(${coreutils}/bin/mktemp "$home/libphoenix.so.XXXXXX")
-      if fetch --max-time 60 -o "$tmp" "${site}/plugins/libphoenix-linux-x86_64.so"; then
+      if fetch --max-time 60 -o "$tmp" "${site}/plugins/libphoenix-linux-${stdenv.hostPlatform.parsed.cpu.name}.so"; then
         mv "$tmp" "$home/libphoenix.so"
         echo "$version" >"$home/version"
       else
@@ -125,7 +126,10 @@ symlinkJoin {
     description = "Phoenix started with the Sunbird loader preloaded";
     homepage = "https://sunbird.tools";
     license = lib.licenses.unfree;
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+    ];
     mainProgram = "sunbird";
   };
 }

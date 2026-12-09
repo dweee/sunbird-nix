@@ -6,7 +6,7 @@
   loaderSource,
 }:
 
-# libphoenix.so for x86_64 Linux, built from the same commit as the loader
+# libphoenix.so for x86_64 and aarch64 Linux, built from the same commit as the loader
 # assets.sunbird.tools serves (upstream builds it with
 # `cargo build --release -p phoenix-loader` on ubuntu-22.04).
 rustPlatform.buildRustPackage (
@@ -45,7 +45,10 @@ rustPlatform.buildRustPackage (
 
     meta = loaderSource.meta // {
       description = "Sunbird plugin runtime / access-gate loader for Linux Phoenix, built from source";
-      platforms = [ "x86_64-linux" ];
+      platforms = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
     };
   }
 )
