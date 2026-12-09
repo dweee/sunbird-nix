@@ -33,7 +33,7 @@ jobs:
         run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird
 
   macos:
-    runs-on: macos-latest # Apple Silicon
+    runs-on: macos-15 # Apple Silicon; macos-latest jobs went unclaimed
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
