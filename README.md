@@ -1,6 +1,6 @@
 # phoenix-flake
 
-Phoenix with the Sunbird loader, packaged for NixOS (`x86_64-linux`) and Apple Silicon macOS (`aarch64-darwin`).
+Phoenix with the Sunbird loader, packaged for NixOS (`x86_64-linux`, and `aarch64-linux` built in CI but not run on a machine yet) and Apple Silicon macOS (`aarch64-darwin`).
 
 The Sunbird loader is built from source on every platform, at the [sunbird-tools/sunbird][upstream] commit behind the loader upstream currently serves. On Linux, the AppImage is wrapped with `appimageTools` and preloaded the same way upstream's `sunbird-linux.sh` does it without modifying the AppImage. On Apple Silicon macOS, `sunbird` wraps an ad-hoc re-signed copy of `Discord Phoenix.app` with `DYLD_INSERT_LIBRARIES` matching upstream's `sunbird-macos.sh`.
 
@@ -84,7 +84,7 @@ On macOS, `Discord Phoenix.app` ships with the hardened runtime, which ignores `
 
 ## Updating
 
-Nothing binary lives in this repo. `sources.json` and `sources-darwin.json` hold the Phoenix archive URLs and hashes; `sources-loader.json` holds the loader source pin. Nix fetches everything at build time.
+Nothing binary lives in this repo. `sources.json`, `sources-linux-aarch64.json` and `sources-darwin.json` hold the Phoenix archive URLs and hashes; `sources-loader.json` holds the loader source pin. Nix fetches everything at build time.
 
 ```sh
 ./update.sh   # scrape sunbird.tools + version.json, rewrite sources*.json if anything changed
@@ -93,7 +93,7 @@ Nothing binary lives in this repo. `sources.json` and `sources-darwin.json` hold
 - Phoenix: build number, URL and SHA-256 come from the sunbird.tools page for both Linux and Apple Silicon. The files themselves come from a separate mirror, so Nix checks one source against the other.
 - Loader: `version.json` names the released loader as `<UTC commit date>-<short hash>`. The script resolves the hash to the `sunbird-tools/sunbird` commit, refuses it unless the commit date matches, and prefetches the source archive and the `sunhook-sys` git dependency from `Cargo.lock`.
 
-`.github/workflows/update.yml` runs this on a 30-minute schedule (GitHub starts it far less often), builds Sunbird from the new pins on Linux, and on macOS when the loader or the macOS build changed, and merges a PR touching only `sources*.json` when those builds pass. `.github/workflows/check.yml` builds Sunbird on both platforms for every other PR and push to `master`.
+`.github/workflows/update.yml` runs this on a 30-minute schedule (GitHub starts it far less often), builds Sunbird from the new pins on x86_64 Linux, and on aarch64 Linux and macOS when the loader or that platform's build changed, and merges a PR touching only `sources*.json` when those builds pass. `.github/workflows/check.yml` builds Sunbird on all three for every other PR and push to `master`.
 
 ## Known limits
 

@@ -1,8 +1,8 @@
 name: check
 
 # Every system's outputs must evaluate without import-from-derivation (Flakey's
-# builders disallow it), and the Sunbird package must build on both platforms
-# Flakey installs it on. Each build compiles the loader from the pinned source,
+# builders disallow it), and the Sunbird package must build on every platform
+# it is packaged for. Each build compiles the loader from the pinned source,
 # which also verifies the source, sunhook-sys and cargo vendor hashes the
 # Android build shares, and unpacks and wraps the pinned Phoenix build.
 
@@ -30,6 +30,19 @@ jobs:
         run: nix flake check --no-build --all-systems --option allow-import-from-derivation false
 
       - name: Build Sunbird for x86_64 Linux
+        run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird
+
+  linux-arm:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build Sunbird for aarch64 Linux
         run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird
 
   macos:

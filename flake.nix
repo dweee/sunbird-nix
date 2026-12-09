@@ -1,5 +1,5 @@
 {
-  description = "Phoenix with the Sunbird loader built from source, packaged for NixOS and Apple Silicon macOS";
+  description = "Phoenix with the Sunbird loader built from source, packaged for NixOS (x86_64 and aarch64) and Apple Silicon macOS";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -22,7 +22,42 @@
         inherit system;
         config.allowUnfree = true; # Phoenix is an unfree binary
       };
-      sources = builtins.fromJSON (builtins.readFile ./sources.json);
+      # Phoenix is pinned per architecture; the loader source is shared.
+      linuxSources = {
+        x86_64-linux = builtins.fromJSON (builtins.readFile ./sources.json);
+        aarch64-linux = builtins.fromJSON (builtins.readFile ./sources-linux-aarch64.json);
+      };
+      linuxPackages =
+        linuxSystem:
+        let
+          linuxPkgs = import nixpkgs {
+            system = linuxSystem;
+            config.allowUnfree = true;
+          };
+        in
+        rec {
+          phoenix = linuxPkgs.callPackage ./pkgs/phoenix.nix { sources = linuxSources.${linuxSystem}; };
+          sunbird-loader = linuxPkgs.callPackage ./pkgs/sunbird-loader.nix {
+            loaderSource = linuxPkgs.callPackage ./pkgs/loader-source.nix { inherit loader; };
+          };
+          sunbird = linuxPkgs.callPackage ./pkgs/sunbird.nix { inherit phoenix sunbird-loader; };
+          sunbird-mutable = sunbird.override { loaderMode = "mutable"; };
+          default = sunbird;
+        };
+      linuxApps = linuxSystem: {
+        default = {
+          type = "app";
+          program = "${self.packages.${linuxSystem}.sunbird}/bin/sunbird";
+        };
+        gate-only = {
+          type = "app";
+          program = "${self.packages.${linuxSystem}.sunbird}/bin/sunbird-gate-only";
+        };
+        phoenix = {
+          type = "app";
+          program = "${self.packages.${linuxSystem}.phoenix}/bin/phoenix";
+        };
+      };
       loader = builtins.fromJSON (builtins.readFile ./sources-loader.json);
       # The Android NDK is distributed under the Android SDK license, which
       # nixpkgs requires accepting explicitly (as upstream's flake does).
@@ -42,19 +77,14 @@
       darwinSources = builtins.fromJSON (builtins.readFile ./sources-darwin.json);
     in
     {
-      packages.${system} = rec {
-        phoenix = pkgs.callPackage ./pkgs/phoenix.nix { inherit sources; };
-        sunbird-loader = pkgs.callPackage ./pkgs/sunbird-loader.nix {
-          loaderSource = pkgs.callPackage ./pkgs/loader-source.nix { inherit loader; };
-        };
+      packages.${system} = linuxPackages system // {
         sunbird-loader-android = androidPkgs.callPackage ./pkgs/sunbird-loader-android.nix {
           loaderSource = androidPkgs.callPackage ./pkgs/loader-source.nix { inherit loader; };
           fenix = fenix.packages.${system};
         };
-        sunbird = pkgs.callPackage ./pkgs/sunbird.nix { inherit phoenix sunbird-loader; };
-        sunbird-mutable = sunbird.override { loaderMode = "mutable"; };
-        default = sunbird;
       };
+
+      packages.aarch64-linux = linuxPackages "aarch64-linux";
 
       packages.${darwinSystem} = rec {
         phoenix = darwinPkgs.callPackage ./pkgs/phoenix-darwin.nix { sources = darwinSources; };
@@ -66,20 +96,8 @@
         default = sunbird;
       };
 
-      apps.${system} = {
-        default = {
-          type = "app";
-          program = "${self.packages.${system}.sunbird}/bin/sunbird";
-        };
-        gate-only = {
-          type = "app";
-          program = "${self.packages.${system}.sunbird}/bin/sunbird-gate-only";
-        };
-        phoenix = {
-          type = "app";
-          program = "${self.packages.${system}.phoenix}/bin/phoenix";
-        };
-      };
+      apps.${system} = linuxApps system;
+      apps.aarch64-linux = linuxApps "aarch64-linux";
 
       apps.${darwinSystem} = {
         default = {
@@ -114,7 +132,12 @@
           { };
 
       nixosModules.default =
-        { config, lib, ... }:
+        {
+          config,
+          lib,
+          pkgs,
+          ...
+        }:
         let
           cfg = config.programs.sunbird;
         in
@@ -123,7 +146,8 @@
             enable = lib.mkEnableOption "Phoenix with the Sunbird loader";
             package = lib.mkOption {
               type = lib.types.package;
-              default = self.packages.${system}.sunbird;
+              default = self.packages.${pkgs.stdenv.hostPlatform.system}.sunbird;
+              defaultText = lib.literalExpression "inputs.phoenix.packages.\${pkgs.stdenv.hostPlatform.system}.sunbird";
               description = "Sunbird package (set to phoenix for the plain client).";
             };
           };
@@ -195,6 +219,7 @@
       homeModules.default = self.homeManagerModules.default; # newer HM naming
 
       formatter.${system} = pkgs.nixfmt;
+      formatter.aarch64-linux = nixpkgs.legacyPackages.aarch64-linux.nixfmt;
       formatter.${darwinSystem} = darwinPkgs.nixfmt;
     };
 }
