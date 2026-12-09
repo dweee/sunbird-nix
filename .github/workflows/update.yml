@@ -1,9 +1,13 @@
 name: update sources
 
 # Checks sunbird.tools and assets.sunbird.tools for a new Phoenix build or a
-# new released loader, verifies hashes through Nix (building the Linux loader
-# from source), and opens a PR touching only sources*.json. No binaries are
-# committed or uploaded.
+# new released loader, builds Sunbird from the new pins on Linux and on macOS,
+# and merges a PR touching only sources*.json. No binaries are committed or
+# uploaded.
+#
+# The PR is opened with GITHUB_TOKEN, so GitHub holds its own `check` run for
+# manual approval. The builds below are the gate instead: `merge` only runs
+# when they pass, and it merges exactly the commit they built.
 
 on:
   schedule:
@@ -11,8 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: update-sources
@@ -21,6 +24,13 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      number: ${{ steps.pr.outputs.pull-request-number }}
+      head: ${{ steps.pr.outputs.pull-request-head-sha }}
+      darwin: ${{ steps.update.outputs.darwin_changed == 'true' || steps.update.outputs.loader_changed == 'true' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -69,22 +79,24 @@ jobs:
             if [ "$loader_changed" = true ]; then
               parts+=("loader $(jq -r .version sources-loader.json)")
             fi
-            title="sources: $(printf '%s' "${parts[0]}"; printf ', %s' "${parts[@]:1}")"
+            title="sources: ${parts[0]}"
+            for part in "${parts[@]:1}"; do
+              title+=", $part"
+            done
             echo "title=$title" >>"$GITHUB_OUTPUT"
           fi
 
-      # Fetching through Nix checks the files against the new hashes. The
-      # Phoenix archives (~250-390 MB) are only downloaded when their build
-      # changes. A new loader is compiled for Linux, which also checks the
-      # source and sunhook-sys hashes the macOS and Android builds share.
+      # Building Sunbird fetches the Linux Phoenix archive (~350 MB) against
+      # its new hash, unpacks and wraps it, and compiles the loader, which also
+      # checks the source and sunhook-sys hashes the macOS and Android builds
+      # share. The macOS archive is only fetched here, to fail before a PR
+      # exists; the `darwin` job builds from it.
       - name: Verify
         if: steps.update.outputs.changed == 'true'
         run: |
-          if [ "${{ steps.update.outputs.loader_changed }}" = true ]; then
-            nix build --no-link -L .#sunbird-loader
-          fi
-          if [ "${{ steps.update.outputs.linux_changed }}" = true ]; then
-            nix build --no-link .#phoenix.src
+          if [ "${{ steps.update.outputs.linux_changed }}" = true ] ||
+            [ "${{ steps.update.outputs.loader_changed }}" = true ]; then
+            nix build --no-link -L --option allow-import-from-derivation false .#sunbird
           fi
           if [ "${{ steps.update.outputs.darwin_changed }}" = true ]; then
             nix build --no-link --impure --expr '
@@ -103,6 +115,7 @@ jobs:
           nix flake check --no-build --all-systems --option allow-import-from-derivation false
 
       - name: Open pull request
+        id: pr
         if: steps.update.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
         with:
@@ -118,9 +131,48 @@ jobs:
             ```
 
             - Phoenix hashes come from sunbird.tools; Nix verified the mirror files against them.
-            - The loader is built from source at the commit `version.json` names; the Linux loader was compiled from it here.
-            - Loader source and `sunhook-sys` hashes were prefetched from GitHub and verified by that build.
+            - The loader is built from source at the commit `version.json` names.
+            - The `update sources` run that opened this PR built Sunbird from these pins on Linux, and on macOS when the loader or the macOS build changed, and merges it when those builds pass.
           add-paths: |
             sources.json
             sources-darwin.json
             sources-loader.json
+
+  # A new loader or a new macOS Phoenix build changes what the macOS package is
+  # made of; a Linux-only Phoenix bump does not.
+  darwin:
+    needs: update
+    if: needs.update.outputs.number != '' && needs.update.outputs.darwin == 'true'
+    runs-on: macos-latest # Apple Silicon
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.update.outputs.head }}
+
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build Sunbird for Apple Silicon macOS
+        run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird
+
+  merge:
+    needs: [update, darwin]
+    if: >-
+      always() &&
+      needs.update.result == 'success' &&
+      needs.update.outputs.number != '' &&
+      needs.update.outputs.head != '' &&
+      (needs.darwin.result == 'success' || needs.darwin.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge the verified update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.update.outputs.number }}
+          HEAD: ${{ needs.update.outputs.head }}
+        run: gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$HEAD"

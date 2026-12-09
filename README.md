@@ -93,7 +93,7 @@ Nothing binary lives in this repo. `sources.json` and `sources-darwin.json` hold
 - Phoenix: build number, URL and SHA-256 come from the sunbird.tools page for both Linux and Apple Silicon. The files themselves come from a separate mirror, so Nix checks one source against the other.
 - Loader: `version.json` names the released loader as `<UTC commit date>-<short hash>`. The script resolves the hash to the `sunbird-tools/sunbird` commit, refuses it unless the commit date matches, and prefetches the source archive and the `sunhook-sys` git dependency from `Cargo.lock`.
 
-`.github/workflows/update.yml` runs this every 30 minutes, verifies the updated hashes through Nix (a new loader is compiled for Linux), and opens a PR touching only `sources*.json`.
+`.github/workflows/update.yml` runs this on a 30-minute schedule (GitHub starts it far less often), builds Sunbird from the new pins on Linux, and on macOS when the loader or the macOS build changed, and merges a PR touching only `sources*.json` when those builds pass. `.github/workflows/check.yml` builds Sunbird on both platforms for every other PR and push to `master`.
 
 ## Known limits
 
