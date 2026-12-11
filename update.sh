@@ -144,20 +144,36 @@ sys.exit("sunhook-sys git source not found in Cargo.lock")
       sunhookOwner: $so, sunhookRepo: $sr, sunhookRev: $srev, cargoHash: $ch}')
 fi
 
+# A Phoenix sources file with a top-level "hold" (the reason) keeps its pin:
+# use it when a new upstream build needs packaging work first.
+held() {
+  if jq -e 'has("hold")' "$1" >/dev/null; then
+    echo "$1 held at $(jq -r .phoenix.version "$1"), upstream has $2: $(jq -r .hold "$1")" >&2
+    return 0
+  fi
+  return 1
+}
+
 changed=false
-if [ "$new_linux" != "$(jq . sources.json)" ]; then
+if held sources.json "$linux_build"; then
+  :
+elif [ "$new_linux" != "$(jq . sources.json)" ]; then
   printf '%s\n' "$new_linux" >sources.json
   echo "phoenix: $linux_build ($linux_phoenix_hash)"
   changed=true
 fi
 
-if [ "$new_linux_arm" != "$(jq . sources-linux-aarch64.json)" ]; then
+if held sources-linux-aarch64.json "$linux_arm_build"; then
+  :
+elif [ "$new_linux_arm" != "$(jq . sources-linux-aarch64.json)" ]; then
   printf '%s\n' "$new_linux_arm" >sources-linux-aarch64.json
   echo "linux arm64 phoenix: $linux_arm_build ($linux_arm_phoenix_hash)"
   changed=true
 fi
 
-if [ "$new_darwin" != "$(jq . sources-darwin.json)" ]; then
+if held sources-darwin.json "$darwin_build"; then
+  :
+elif [ "$new_darwin" != "$(jq . sources-darwin.json)" ]; then
   printf '%s\n' "$new_darwin" >sources-darwin.json
   echo "darwin phoenix: $darwin_build ($darwin_phoenix_hash)"
   changed=true

@@ -91,12 +91,14 @@ Nothing binary lives in this repo. `sources.json`, `sources-linux-aarch64.json` 
 ```
 
 - Phoenix: build number, URL and SHA-256 come from the sunbird.tools page for both Linux and Apple Silicon. The files themselves come from a separate mirror, so Nix checks one source against the other.
+- Hold: a top-level `"hold"` (the reason) in a Phoenix sources file keeps that pin until someone removes it. `sources-darwin.json` is held at 0.1.0.2498, because Phoenix 2.0 renamed the macOS bundle to `Discord Development.app` and its helpers, and the macOS packages still expect `Discord Phoenix.app`.
 - Loader: `version.json` names the released loader as `<UTC commit date>-<short hash>`. The script resolves the hash to the `sunbird-tools/sunbird` commit, refuses it unless the commit date matches, and prefetches the source archive and the `sunhook-sys` git dependency from `Cargo.lock`.
 
-`.github/workflows/update.yml` runs this on a 30-minute schedule (GitHub starts it far less often), builds Sunbird from the new pins on x86_64 Linux, and on aarch64 Linux when the loader or its build changed, and merges a PR touching only `sources*.json` when those builds pass. `.github/workflows/check.yml` builds Sunbird on both Linux architectures for every other PR and push to `master`. Neither builds the macOS package.
+`.github/workflows/update.yml` runs this on a 30-minute schedule (GitHub starts it far less often), builds Sunbird from the new pins on x86_64 Linux, and on aarch64 Linux when the loader or its build changed, and merges a PR touching only `sources*.json` when those builds pass, unless it moves the macOS pin, which it leaves open for review. `.github/workflows/check.yml` builds Sunbird on both Linux architectures for every other PR and push to `master`. Neither builds the macOS package. `.github/workflows/retry-unacquired-runners.yml` re-runs jobs GitHub cancelled because no hosted runner picked them up.
 
 ## Known limits
 
+- Phoenix 2.0 ships no icons or desktop entry on Linux. The Sunbird entries use Sunbird's own mark (icon name `sunbird`), as `Sunbird.app` does on macOS; the plain `phoenix` entry names `com.discord.libdiscord`, which only resolves for builds that still ship it.
 - Upstream's launcher kills an already running Phoenix that was started without Sunbird. This one does not: quit the plain client first.
 - In-app "Apply Updates" in Sunbird cannot replace the store copy in `pinned` mode. Use `sunbird-mutable` if you want that.
 - On macOS, stripping Discord's restricted entitlements on the ad-hoc signed copy means macOS keychain/app-group sharing with stock Discord Phoenix is unavailable, so Sunbird may ask you to log in once.

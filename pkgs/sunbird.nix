@@ -4,6 +4,8 @@
   symlinkJoin,
   writeShellScriptBin,
   makeDesktopItem,
+  runCommand,
+  python3,
   phoenix,
   sunbird-loader,
   # "pinned": preload the loader from the Nix store (reproducible, no self-update).
@@ -23,8 +25,11 @@ assert lib.assertOneOf "loaderMode" loaderMode [
 
 let
   phoenixExe = lib.getExe phoenix;
-  # Absolute path: works in every launcher, no icon-theme lookup involved.
-  iconPath = "${phoenix}/share/icons/hicolor/512x512/apps/com.discord.libdiscord.png";
+  # Phoenix 2.0 no longer ships icons on Linux, so Sunbird uses its own mark,
+  # as Sunbird.app does on macOS. Absolute path: works in every launcher, no
+  # icon-theme lookup involved.
+  sunbirdIcon = import ./sunbird-icon.nix { inherit runCommand python3; };
+  iconPath = "${sunbirdIcon}/share/icons/hicolor/512x512/apps/sunbird.png";
   pinned = "${sunbird-loader}/lib/libphoenix.so";
 
   # Mirrors the update block of upstream's generated launcher.
@@ -111,6 +116,7 @@ symlinkJoin {
     launcher
     gateOnly
     phoenix
+    sunbirdIcon
   ]
   ++ desktopItems;
   # Hide the plain client's launcher entry; `phoenix` stays on PATH.

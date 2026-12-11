@@ -43,7 +43,9 @@ let
     desktopName = "Phoenix";
     comment = "Phoenix desktop client (build ${version})";
     exec = "${pname} %U";
-    icon = "${contents}/usr/share/icons/hicolor/512x512/apps/com.discord.libdiscord.png";
+    # Themed name: Phoenix 2.0 dropped the icon set from the Linux archive, so
+    # this resolves only for builds that still ship it (see below).
+    icon = "com.discord.libdiscord";
     categories = [
       "Network"
       "InstantMessaging"
@@ -91,9 +93,12 @@ appimageTools.wrapAppImage {
   '';
 
   extraInstallCommands = ''
-    # Full hicolor set shipped in the AppImage (icon name: com.discord.libdiscord).
+    # Full hicolor set (icon name: com.discord.libdiscord). Builds up to
+    # 0.1.0.2498 ship it; 2.0 builds ship no icons or desktop entry at all.
     mkdir -p $out/share
-    cp -r --no-preserve=mode ${contents}/usr/share/icons $out/share/
+    if [ -d ${contents}/usr/share/icons ]; then
+      cp -r --no-preserve=mode ${contents}/usr/share/icons $out/share/
+    fi
     install -Dm444 ${desktopItem}/share/applications/${pname}.desktop -t $out/share/applications
   '';
 
