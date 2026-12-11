@@ -1,4 +1,5 @@
 {
+  "hold": "Phoenix 2.0 renamed the bundle to Discord Development.app and its helpers; port pkgs/phoenix-darwin.nix and pkgs/sunbird-darwin.nix and build them on macOS before removing this.",
   "phoenix": {
     "version": "0.1.0.2498",
     "url": "https://development.dl2.discordapp.net/distro/phoenix/development/osx/arm64/2.0.1/full.distro",

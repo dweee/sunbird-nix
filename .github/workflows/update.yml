@@ -7,8 +7,9 @@ name: update sources
 #
 # The PR is opened with GITHUB_TOKEN, so GitHub holds its own `check` run for
 # manual approval. The builds below are the gate instead: `merge` only runs
-# when they pass, and it merges exactly the commit they built. The macOS
-# package is not built here.
+# when they pass, and it merges exactly the commit they built. Nothing here
+# builds the macOS package (hosted macOS runners are often unavailable), so a
+# PR that moves the macOS Phoenix pin is left open for review instead.
 
 on:
   schedule:
@@ -32,6 +33,7 @@ jobs:
       number: ${{ steps.pr.outputs.pull-request-number }}
       head: ${{ steps.pr.outputs.pull-request-head-sha }}
       linux_arm: ${{ steps.update.outputs.linux_arm_changed == 'true' || steps.update.outputs.loader_changed == 'true' }}
+      darwin: ${{ steps.update.outputs.darwin_changed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -138,7 +140,7 @@ jobs:
 
             - Phoenix hashes come from sunbird.tools; Nix verified the mirror files against them.
             - The loader is built from source at the commit `version.json` names.
-            - The `update sources` run that opened this PR built Sunbird from these pins on x86_64 Linux, and on aarch64 Linux when the loader or its build changed, and merges it when those builds pass. The macOS package was not built.
+            - The `update sources` run that opened this PR built Sunbird from these pins on x86_64 Linux, and on aarch64 Linux when the loader or its build changed, and merges it when those builds pass. The macOS package was not built, so a PR that changes `sources-darwin.json` stays open for review.
           add-paths: |
             sources.json
             sources-linux-aarch64.json
@@ -171,6 +173,7 @@ jobs:
       needs.update.result == 'success' &&
       needs.update.outputs.number != '' &&
       needs.update.outputs.head != '' &&
+      needs.update.outputs.darwin != 'true' &&
       (needs.linux-arm.result == 'success' || needs.linux-arm.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
