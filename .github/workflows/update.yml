@@ -2,14 +2,17 @@ name: update sources
 
 # Checks sunbird.tools and assets.sunbird.tools for a new Phoenix build or a
 # new released loader, builds Sunbird from the new pins on x86_64 and aarch64
-# Linux, and merges a PR touching only sources*.json. No binaries are committed
-# or uploaded.
+# Linux and on Apple Silicon macOS, and merges a PR touching only
+# sources*.json. No binaries are committed or uploaded.
 #
 # The PR is opened with GITHUB_TOKEN, so GitHub holds its own `check` run for
 # manual approval. The builds below are the gate instead: `merge` only runs
-# when they pass, and it merges exactly the commit they built. Nothing here
-# builds the macOS package (hosted macOS runners are often unavailable), so a
-# PR that moves the macOS Phoenix pin is left open for review instead.
+# when they pass, and it merges exactly the commit they built.
+#
+# Hosted macOS runners are sometimes never assigned. retry-unacquired-runners.yml
+# re-runs the `macos` job once (and `merge` after it); if that fails too, the
+# PR stays open and the next scheduled run tries again, since master still
+# has the old pins.
 
 on:
   schedule:
@@ -33,7 +36,7 @@ jobs:
       number: ${{ steps.pr.outputs.pull-request-number }}
       head: ${{ steps.pr.outputs.pull-request-head-sha }}
       linux_arm: ${{ steps.update.outputs.linux_arm_changed == 'true' || steps.update.outputs.loader_changed == 'true' }}
-      darwin: ${{ steps.update.outputs.darwin_changed }}
+      macos: ${{ steps.update.outputs.darwin_changed == 'true' || steps.update.outputs.loader_changed == 'true' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -97,26 +100,13 @@ jobs:
       # Building Sunbird fetches the x86_64 Linux Phoenix archive (~350 MB)
       # against its new hash, unpacks and wraps it, and compiles the loader,
       # which also checks the source and sunhook-sys hashes every other build
-      # shares. The macOS archive is only fetched, to check it against its
-      # hash; the `linux-arm` job builds from the aarch64 one.
+      # shares. The `linux-arm` and `macos` jobs build from the other archives.
       - name: Verify
         if: steps.update.outputs.changed == 'true'
         run: |
           if [ "${{ steps.update.outputs.linux_changed }}" = true ] ||
             [ "${{ steps.update.outputs.loader_changed }}" = true ]; then
             nix build --no-link -L --option allow-import-from-derivation false .#sunbird
-          fi
-          if [ "${{ steps.update.outputs.darwin_changed }}" = true ]; then
-            nix build --no-link --impure --expr '
-              let
-                flake = builtins.getFlake ("path:" + toString ./.);
-                pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; };
-                s = (builtins.fromJSON (builtins.readFile ./sources-darwin.json)).phoenix;
-              in pkgs.fetchurl {
-                inherit (s) url hash;
-                name = "phoenix-${s.version}-arm64.distro";
-              }
-            '
           fi
           # Flakey's builders disallow import-from-derivation, so check every
           # system's outputs evaluate without it.
@@ -140,7 +130,7 @@ jobs:
 
             - Phoenix hashes come from sunbird.tools; Nix verified the mirror files against them.
             - The loader is built from source at the commit `version.json` names.
-            - The `update sources` run that opened this PR built Sunbird from these pins on x86_64 Linux, and on aarch64 Linux when the loader or its build changed, and merges it when those builds pass. The macOS package was not built, so a PR that changes `sources-darwin.json` stays open for review.
+            - The `update sources` run that opened this PR built Sunbird from these pins on x86_64 Linux, on aarch64 Linux when the loader or its build changed, and on Apple Silicon macOS when the loader or the macOS build changed, and merges it when those builds pass.
           add-paths: |
             sources.json
             sources-linux-aarch64.json
@@ -166,15 +156,33 @@ jobs:
       - name: Build Sunbird for aarch64 Linux
         run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird
 
+  # A new loader or a new macOS Phoenix build changes the macOS package.
+  macos:
+    needs: update
+    if: needs.update.outputs.number != '' && needs.update.outputs.macos == 'true'
+    runs-on: macos-15 # Apple Silicon
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.update.outputs.head }}
+
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build Sunbird for Apple Silicon macOS
+        run: nix build --no-link -L --option allow-import-from-derivation false .#sunbird .#sunbird-mutable
+
   merge:
-    needs: [update, linux-arm]
+    needs: [update, linux-arm, macos]
     if: >-
       always() &&
       needs.update.result == 'success' &&
       needs.update.outputs.number != '' &&
       needs.update.outputs.head != '' &&
-      needs.update.outputs.darwin != 'true' &&
-      (needs.linux-arm.result == 'success' || needs.linux-arm.result == 'skipped')
+      (needs.linux-arm.result == 'success' || needs.linux-arm.result == 'skipped') &&
+      (needs.macos.result == 'success' || needs.macos.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: write
