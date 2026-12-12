@@ -84,6 +84,14 @@ in
     postPatch = ''
       substituteInPlace crates/runtime/build.rs \
         --replace-fail '"0"' '"${loader.version}"'
+
+      # Upstream a5b4e73 (after 2026.12.10.1147-771cf46b9): the test's word
+      # arrays were inferred as i32, so it read past them and failed on macOS.
+      # Applied only while the source still has the old line.
+      if grep -qF 'for vec in [[3, 16, 3], [99, 16, 99]]' crates/runtime-desktop/src/builtins.rs; then
+        substituteInPlace crates/runtime-desktop/src/builtins.rs \
+          --replace-fail 'for vec in [[3, 16, 3], [99, 16, 99]]' 'for vec in [[3_usize, 16, 3], [99, 16, 99]]'
+      fi
     '';
   };
 

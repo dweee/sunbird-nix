@@ -19,7 +19,7 @@ assert lib.assertOneOf "loaderMode" loaderMode [
 
 let
   pinnedLoader = "${sunbird-loader}/lib/libphoenix.dylib";
-  discordApp = "${phoenix}/Applications/Discord Phoenix.app";
+  discordApp = "${phoenix}/Applications/${phoenix.appName}";
 in
 stdenvNoCC.mkDerivation {
   pname = if loaderMode == "mutable" then "sunbird-mutable" else "sunbird";
@@ -102,7 +102,7 @@ stdenvNoCC.mkDerivation {
           pinned="${pinnedLoader}"
           icon="$out/share/sunbird/Sunbird.icns"
           copy="\$home/Sunbird.app"
-          brand=2
+          brand=3
           gate_only=
 
           mkdir -p "\$home"
@@ -132,7 +132,7 @@ stdenvNoCC.mkDerivation {
             shift
           done
 
-          stamp="\$(/usr/bin/stat -f '%m %z' "\$discord/Contents/MacOS/Discord") \$loader brand \$brand"
+          stamp="\$(/usr/bin/stat -f '%m %z' "\$discord/Contents/MacOS/${phoenix.executable}") \$loader brand \$brand"
           if [ "\$stamp" != "\$(cat "\$home/stamp" 2>/dev/null)" ] ||
              ! /usr/bin/codesign -dv "\$copy" 2>&1 | /usr/bin/grep -q 'Signature=adhoc'; then
             tmp=\$(mktemp -d "\$home/Sunbird.XXXXXX")
