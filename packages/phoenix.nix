@@ -5,6 +5,7 @@
   fetchurl,
   gnutar,
   makeDesktopItem,
+  resvg,
   runCommand,
   sources,
   # Override with an already-extracted tree (used by tests, or a local AppImage).
@@ -38,14 +39,25 @@ let
           chmod +x "$out/AppRun"
         '';
 
+  # Phoenix 2.0 ships no icon: Discord's logo from Simple Icons (CC0), in blurple.
+  logo = fetchurl {
+    url = "https://raw.githubusercontent.com/simple-icons/simple-icons/16.40.0/icons/discord.svg";
+    hash = "sha256-HTZLcsnq8f430XyojNj7VBMI3A87CeKrO4JPOAs0k9U=";
+  };
+  icons = runCommand "com.discord.libdiscord-icons" { nativeBuildInputs = [ resvg ]; } ''
+    dir=$out/share/icons/hicolor
+    mkdir -p $dir/scalable/apps $dir/512x512/apps
+    sed 's/<svg /<svg fill="#5865F2" /' ${logo} >$dir/scalable/apps/com.discord.libdiscord.svg
+    resvg -w 512 -h 512 $dir/scalable/apps/com.discord.libdiscord.svg $dir/512x512/apps/com.discord.libdiscord.png
+  '';
+
   desktopItem = makeDesktopItem {
-    name = pname;
+    # Named after the window's app id so docks and taskbars match the window to it.
+    name = "com.discord.libdiscord";
     desktopName = "Phoenix";
     comment = "Phoenix desktop client (build ${version})";
     exec = "${pname} %U";
-    # Themed name: Phoenix 2.0 dropped the icon set from the Linux archive, so
-    # this resolves only for builds that still ship it (see below).
-    icon = "com.discord.libdiscord";
+    icon = "${icons}/share/icons/hicolor/512x512/apps/com.discord.libdiscord.png";
     categories = [
       "Network"
       "InstantMessaging"
@@ -94,12 +106,13 @@ appimageTools.wrapAppImage {
 
   extraInstallCommands = ''
     # Full hicolor set (icon name: com.discord.libdiscord). Builds up to
-    # 0.1.0.2498 ship it; 2.0 builds ship no icons or desktop entry at all.
+    # 0.1.0.2498 ship it; 2.0 builds ship none, so the generated logo fills in.
     mkdir -p $out/share
     if [ -d ${contents}/usr/share/icons ]; then
       cp -r --no-preserve=mode ${contents}/usr/share/icons $out/share/
     fi
-    install -Dm444 ${desktopItem}/share/applications/${pname}.desktop -t $out/share/applications
+    cp -rn --no-preserve=mode ${icons}/share/icons $out/share/
+    install -Dm444 ${desktopItem}/share/applications/com.discord.libdiscord.desktop -t $out/share/applications
   '';
 
   passthru = { inherit src contents; };

@@ -12,9 +12,10 @@ The Sunbird loader is built from source on every platform, at the [sunbird-tools
 | `packages.sunbird-loader` | `libphoenix.so` on Linux or `libphoenix.dylib` on macOS, built from source |
 | `packages.x86_64-linux.sunbird-loader-android` | `lib/{arm64-v8a,armeabi-v7a}/libphoenix.so` plus `libshadowhook_nothing.so` for Discord's Android client, built with the NDK and `cargo ndk` |
 | `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, desktop entries / `.app` bundles, loader from the store |
+| `packages.phoenix-overlay-toggler` | x86_64 Linux only: `bin/phoenix-overlay-toggler`, overlay lock/unlock for key bindings (see Overlay without global shortcuts); prebuilt static binary from [phoenix-overlay-toggler](https://github.com/ardishko/phoenix-overlay-toggler), pinned in `sources-toggler.json` |
 | `packages.sunbird-mutable` | Same, but self-updates the loader (`$XDG_DATA_HOME/sunbird` on Linux, `~/Library/Application Support/Sunbird` on macOS), store copy as offline fallback |
-| `nixosModules.default` | `programs.sunbird.enable` / `.package` (Linux) |
-| `homeManagerModules.default` | Same for Home Manager (Linux and Apple Silicon macOS), plus `programs.sunbird.defaultLinkHandler` on Linux |
+| `nixosModules.default` | `programs.sunbird.enable` / `.package` (Linux), `programs.sunbird.overlayLock.enable` / `.package` |
+| `homeManagerModules.default` | Same for Home Manager (Linux and Apple Silicon macOS), plus `programs.sunbird.defaultLinkHandler` on Linux. Both modules live in `nix/` |
 | `overlays.default` | Adds all of the above to `pkgs` for the current platform |
 
 ## Use
@@ -55,6 +56,16 @@ in
 
 Quick test: `nix run .` (Sunbird) / `nix run .#gate-only` / `nix run .#phoenix`.
 
+## Overlay without global shortcuts
+
+If your compositor has no global-shortcuts portal, bind this command to a key in its config instead:
+
+```
+phoenix-overlay-toggler toggle
+```
+
+This needs `programs.sunbird.overlayLock.enable = true`, which installs the command and keeps it connected to the client in a user service (x86_64 Linux only). Without the modules, add `packages.phoenix-overlay-toggler` yourself. The feature relies on the separate [phoenix-overlay-toggler](https://github.com/ardishko/phoenix-overlay-toggler) project.
+
 ## Loader builds
 
 `sources-loader.json` pins one [sunbird-tools/sunbird][upstream] commit, the one `assets.sunbird.tools/version.json` names, and every platform builds `phoenix-loader` from it:
@@ -84,10 +95,10 @@ On macOS, `Discord Development.app` ships with the hardened runtime, which ignor
 
 ## Updating
 
-Nothing binary lives in this repo. `sources.json`, `sources-linux-aarch64.json` and `sources-darwin.json` hold the Phoenix archive URLs and hashes; `sources-loader.json` holds the loader source pin. Nix fetches everything at build time.
+Nothing binary lives in this repo. `sources.json`, `sources-linux-aarch64.json` and `sources-darwin.json` hold the Phoenix archive URLs and hashes; `sources-loader.json` holds the loader source pin and `sources-toggler.json` the phoenix-overlay-toggler release binary. Nix fetches everything at build time.
 
 ```sh
-./update.sh   # scrape sunbird.tools + version.json, rewrite sources*.json if anything changed
+./update.sh   # scrape sunbird.tools + version.json, check the latest phoenix-overlay-toggler release, rewrite sources*.json if anything changed
 ```
 
 - Phoenix: build number, URL and SHA-256 come from the sunbird.tools page for both Linux and Apple Silicon. The files themselves come from a separate mirror, so Nix checks one source against the other.
