@@ -18,6 +18,10 @@
 #          the cargo vendor hash are recorded so evaluation never reads the
 #          fetched Cargo.lock.
 #
+# Toggler: phoenix-overlay-toggler's latest GitHub release, whose CI attaches a
+#          static x86_64 binary (sources-toggler.json). Downloaded here only to
+#          hash a new release.
+#
 # Exit code 0 with "unchanged" on stdout means there was nothing to do.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -144,6 +148,21 @@ sys.exit("sunhook-sys git source not found in Cargo.lock")
       sunhookOwner: $so, sunhookRepo: $sr, sunhookRev: $srev, cargoHash: $ch}')
 fi
 
+# --- phoenix-overlay-toggler (static binary from its releases) ---
+toggler_repo=${TOGGLER_REPO:-https://github.com/ardishko/phoenix-overlay-toggler}
+# releases/latest redirects to the newest tag (no API, so no rate limit).
+toggler_tag=$(curl -fsSI --proto =https "$toggler_repo/releases/latest" | tr -d '\r' | sed -n 's#^location: .*/releases/tag/##Ip')
+[[ $toggler_tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected phoenix-overlay-toggler release: '$toggler_tag'" >&2; exit 1; }
+toggler_ver=${toggler_tag#v}
+toggler_url=$toggler_repo/releases/download/$toggler_tag/phoenix-overlay-toggler-x86_64-linux
+if [ "$toggler_ver" = "$(jq -r '.toggler.version // empty' sources-toggler.json)" ]; then
+  toggler_hash=$(jq -r .toggler.hash sources-toggler.json)
+else
+  toggler_hash=$(nix --extra-experimental-features nix-command store prefetch-file --json "$toggler_url" | jq -r .hash)
+fi
+new_toggler=$(jq -n --arg v "$toggler_ver" --arg u "$toggler_url" --arg h "$toggler_hash" \
+  '{toggler: {version: $v, url: $u, hash: $h}}')
+
 # A Phoenix sources file with a top-level "hold" (the reason) keeps its pin:
 # use it when a new upstream build needs packaging work first.
 held() {
@@ -182,6 +201,12 @@ fi
 if [ "$new_loader" != "$(jq . sources-loader.json)" ]; then
   printf '%s\n' "$new_loader" >sources-loader.json
   echo "loader: $loader_ver ($(jq -r '"\(.owner)/\(.repo)@\(.rev[0:7]), \(.hash)"' sources-loader.json))"
+  changed=true
+fi
+
+if [ "$new_toggler" != "$(jq . sources-toggler.json)" ]; then
+  printf '%s\n' "$new_toggler" >sources-toggler.json
+  echo "toggler: $toggler_ver ($toggler_hash)"
   changed=true
 fi
 

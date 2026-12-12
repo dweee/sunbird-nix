@@ -1,7 +1,7 @@
 name: update sources
 
 # Checks sunbird.tools and assets.sunbird.tools for a new Phoenix build or a
-# new released loader, builds Sunbird from the new pins on x86_64 and aarch64
+# new released loader or phoenix-overlay-toggler release, builds Sunbird from the new pins on x86_64 and aarch64
 # Linux and on Apple Silicon macOS, and merges a PR touching only
 # sources*.json. No binaries are committed or uploaded.
 #
@@ -69,12 +69,14 @@ jobs:
             linux_arm_changed=$(changed_flag sources-linux-aarch64.json)
             darwin_changed=$(changed_flag sources-darwin.json)
             loader_changed=$(changed_flag sources-loader.json)
+            toggler_changed=$(changed_flag sources-toggler.json)
             {
               echo changed=true
               echo "linux_changed=$linux_changed"
               echo "linux_arm_changed=$linux_arm_changed"
               echo "darwin_changed=$darwin_changed"
               echo "loader_changed=$loader_changed"
+              echo "toggler_changed=$toggler_changed"
             } >>"$GITHUB_OUTPUT"
 
             parts=()
@@ -89,6 +91,9 @@ jobs:
             fi
             if [ "$loader_changed" = true ]; then
               parts+=("loader $(jq -r .version sources-loader.json)")
+            fi
+            if [ "$toggler_changed" = true ]; then
+              parts+=("toggler $(jq -r .toggler.version sources-toggler.json)")
             fi
             title="sources: ${parts[0]}"
             for part in "${parts[@]:1}"; do
@@ -107,6 +112,9 @@ jobs:
           if [ "${{ steps.update.outputs.linux_changed }}" = true ] ||
             [ "${{ steps.update.outputs.loader_changed }}" = true ]; then
             nix build --no-link -L --option allow-import-from-derivation false .#sunbird
+          fi
+          if [ "${{ steps.update.outputs.toggler_changed }}" = true ]; then
+            nix build --no-link -L --option allow-import-from-derivation false .#phoenix-overlay-toggler
           fi
           # Flakey's builders disallow import-from-derivation, so check every
           # system's outputs evaluate without it.
@@ -136,6 +144,7 @@ jobs:
             sources-linux-aarch64.json
             sources-darwin.json
             sources-loader.json
+            sources-toggler.json
 
   # A new loader or a new aarch64 Phoenix build changes what the aarch64
   # package is made of; an x86_64-only Phoenix bump does not.

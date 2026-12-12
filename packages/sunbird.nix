@@ -71,7 +71,9 @@ let
 
   desktopItems = [
     (makeDesktopItem {
-      name = "sunbird";
+      # Named after the window's app id (Wayland app_id and X11 WM_CLASS are both
+      # com.discord.libdiscord) so docks and taskbars match the window to this entry.
+      name = "com.discord.libdiscord";
       desktopName = "Sunbird";
       comment = "Phoenix with Sunbird";
       exec = "sunbird %U";
@@ -112,13 +114,14 @@ let
 in
 symlinkJoin {
   name = "sunbird-${sunbird-loader.version}";
-  paths = [
+  # desktopItems first: symlinkJoin keeps the first file for each path, so our
+  # com.discord.libdiscord.desktop replaces the plain client's entry of that name.
+  paths = desktopItems ++ [
     launcher
     gateOnly
     phoenix
     sunbirdIcon
-  ]
-  ++ desktopItems;
+  ];
   # Hide the plain client's launcher entry; `phoenix` stays on PATH.
   postBuild = ''
     rm -f $out/share/applications/phoenix.desktop
