@@ -50,7 +50,7 @@ in
             force = true;
           };
           xdg.mimeApps.defaultApplications = lib.mkIf cfg.defaultLinkHandler {
-            "x-scheme-handler/discord" = [ "com.discord.libdiscord.desktop" ];
+            "x-scheme-handler/discord" = [ cfg.package.desktopEntry or "com.discord.libdiscord.desktop" ];
           };
           assertions = [
             {

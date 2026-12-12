@@ -130,6 +130,9 @@ symlinkJoin {
     inherit phoenix sunbird-loader loaderMode;
     # File name of the link-handler entry, for linking it into ~/.local/share/applications.
     urlHandler = "com.discord.libdiscord.url-handler.desktop";
+    # File name of the launcher entry (named after the window's app id), for
+    # consumers that reference it in autostart or mimeapps.list.
+    desktopEntry = "com.discord.libdiscord.desktop";
   };
   meta = {
     description = "Phoenix started with the Sunbird loader preloaded";
