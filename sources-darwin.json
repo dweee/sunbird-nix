@@ -1,7 +1,7 @@
 {
   "phoenix": {
-    "version": "2.0.100825",
-    "url": "https://development.dl2.discordapp.net/distro/phoenix/development/osx/arm64/2.0.100825/full.distro",
-    "hash": "sha256-wWLR28szXjEhN5WeetwmCXdD0ePgM3gDyJPuG80hpeo="
+    "version": "2.0.101321",
+    "url": "https://stable.dl2.discordapp.net/distro/phoenix/stable/osx/arm64/2.0.101321/full.distro",
+    "hash": "sha256-upgzaLtlOUaD5bf8rV4VgA3bwe8qSAwWUZkTFRjjPpM="
   }
 }
