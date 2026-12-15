@@ -8,13 +8,14 @@
 
 let
   source = sources.phoenix;
-  # Phoenix 2.0 took Electron Discord's development-channel names: the bundle,
-  # its executable and helpers are "Discord Development", and the bundle id is
-  # com.hnc.DiscordDevelopment (builds up to 0.1.0.2498 were
-  # "Discord Phoenix.app", "Discord" and com.discord.DesktopGpui).
-  appName = "Discord Development.app";
-  executable = "Discord Development";
-  bundleId = "com.hnc.DiscordDevelopment";
+  # Since 2.0.101321 the stable archive ships "Discord.app" with executable
+  # "Discord" and bundle id com.hnc.Discord (files/discord-packaging.json).
+  # Earlier 2.0 builds used Electron Discord's development-channel names
+  # ("Discord Development", com.hnc.DiscordDevelopment); builds up to 0.1.0.2498
+  # were "Discord Phoenix.app", "Discord" and com.discord.DesktopGpui.
+  appName = "Discord.app";
+  executable = "Discord";
+  bundleId = "com.hnc.Discord";
 in
 stdenvNoCC.mkDerivation {
   pname = "phoenix";

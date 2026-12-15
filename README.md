@@ -2,13 +2,13 @@
 
 Phoenix with the Sunbird loader, packaged for NixOS (`x86_64-linux`, and `aarch64-linux` built in CI but not run on a machine yet) and Apple Silicon macOS (`aarch64-darwin`).
 
-The Sunbird loader is built from source on every platform, at the [sunbird-tools/sunbird][upstream] commit behind the loader upstream currently serves. On Linux, the AppImage is wrapped with `appimageTools` and preloaded the same way upstream's `sunbird-linux.sh` does it without modifying the AppImage. On Apple Silicon macOS, `sunbird` wraps an ad-hoc re-signed copy of Phoenix's `Discord Development.app` with `DYLD_INSERT_LIBRARIES` matching upstream's `sunbird-macos.sh`.
+The Sunbird loader is built from source on every platform, at the [sunbird-tools/sunbird][upstream] commit behind the loader upstream currently serves. On Linux, the AppImage is wrapped with `appimageTools` and preloaded the same way upstream's `sunbird-linux.sh` does it without modifying the AppImage. On Apple Silicon macOS, `sunbird` wraps an ad-hoc re-signed copy of Phoenix's `Discord.app` with `DYLD_INSERT_LIBRARIES` matching upstream's `sunbird-macos.sh`.
 
 ## Outputs
 
 | Output | What it is |
 | --- | --- |
-| `packages.phoenix` | Plain signed client, `bin/phoenix` (`Applications/Discord Development.app` on macOS) |
+| `packages.phoenix` | Plain signed client, `bin/phoenix` (`Applications/Discord.app` on macOS) |
 | `packages.sunbird-loader` | `libphoenix.so` on Linux or `libphoenix.dylib` on macOS, built from source |
 | `packages.x86_64-linux.sunbird-loader-android` | `lib/{arm64-v8a,armeabi-v7a}/libphoenix.so` plus `libshadowhook_nothing.so` for Discord's Android client, built with the NDK and `cargo ndk` |
 | `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, desktop entries / `.app` bundles, loader from the store |
@@ -83,7 +83,7 @@ Each build bakes in the same `phoenix-version` string (`<UTC commit date>-<short
 
 `sources-darwin.json` pins the macOS ARM64 Phoenix archive:
 
-- `packages.aarch64-darwin.phoenix` ships the stock signed `Discord Development.app` (Phoenix 2.0 took Electron Discord's development-channel names and bundle id, `com.hnc.DiscordDevelopment`) with Discord's original signature and hardened runtime verified at build time.
+- `packages.aarch64-darwin.phoenix` ships the stock signed `Discord.app` (bundle id `com.hnc.Discord` since 2.0.101321; earlier 2.0 builds used `Discord Development.app` and `com.hnc.DiscordDevelopment`) with Discord's original signature and hardened runtime verified at build time.
 - `packages.aarch64-darwin.sunbird` (default) builds an ad-hoc re-signed `Applications/Sunbird.app` from `phoenix` with `Sunbird.icns` and `LSEnvironment.DYLD_INSERT_LIBRARIES` pointing at `sunbird-loader`, plus `Applications/Sunbird (access gate only).app`, `bin/sunbird`, and `bin/sunbird-gate-only`. Helpers and frameworks inside the bundle keep Discord's signatures, and the stock `phoenix` output stays untouched.
 - `packages.aarch64-darwin.sunbird-mutable` keeps a self-updating copy under `~/Library/Application Support/Sunbird` like `scripts/sunbird-macos.sh`, falling back to the store-built `sunbird-loader` when offline.
 
@@ -91,7 +91,7 @@ Each build bakes in the same `phoenix-version` string (`<UTC commit date>-<short
 
 On Linux, `sunbird` exports `SUNBIRD_PRELOAD=<loader>` and `SUNBIRD_GATE_ONLY=1` for the gate-only entry, then runs `phoenix`. The FHS env's `/etc/profile` turns `SUNBIRD_PRELOAD` into `LD_PRELOAD` inside the bubblewrap sandbox, so the loader is not injected into bwrap or the outer wrapper. The sandbox also provides what the loader calls at runtime: `libcurl.so.4`, python3 + PyGObject + Ayatana AppIndicator (tray), zenity/kdialog (plugin file picker), wl-copy/xclip/xsel, notify-send, xdg-open.
 
-On macOS, `Discord Development.app` ships with the hardened runtime, which ignores `DYLD_INSERT_LIBRARIES`. Following `scripts/sunbird-macos.sh`, `sunbird` ad-hoc re-signs a copy named `Sunbird.app` without the hardened runtime or restricted entitlements and sets `LSEnvironment.DYLD_INSERT_LIBRARIES` so Finder, Spotlight, Dock, and `Cmd+R` relaunches keep the loader inserted.
+On macOS, `Discord.app` ships with the hardened runtime, which ignores `DYLD_INSERT_LIBRARIES`. Following `scripts/sunbird-macos.sh`, `sunbird` ad-hoc re-signs a copy named `Sunbird.app` without the hardened runtime or restricted entitlements and sets `LSEnvironment.DYLD_INSERT_LIBRARIES` so Finder, Spotlight, Dock, and `Cmd+R` relaunches keep the loader inserted.
 
 ## Updating
 
