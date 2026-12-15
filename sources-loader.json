@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.12.2131-2282a20fd",
+  "version": "2026.12.15.0340-de415958b",
   "owner": "sunbird-tools",
   "repo": "sunbird",
-  "rev": "2282a20fdf4fae8c2e643df545e6d4b140d5b497",
-  "hash": "sha256-HFgbqeX6o7ki2f2GL0vIk8zGkG1sGbcWtkY1ETWSLwo=",
-  "sunhookHash": "sha256-zhHonhg+MImACE8glsshdjEDnqygTqd9N06eyDOsJgo=",
+  "rev": "de415958b80111ed5f5f2e121dac14a74a66328b",
+  "hash": "sha256-czbWrAtUOf3qGL5CEppSQ2lA5MlMB8MDkqLXjIh19uI=",
+  "sunhookHash": "sha256-hu7tK7YSbHenjsSTvQMwNuf4UwmypnjAXAzG4m9hVus=",
   "sunhookOwner": "sunbird-tools",
   "sunhookRepo": "sunhook",
-  "sunhookRev": "0e9d506f05d760444d8c17e5b84c212e55ef365c",
-  "cargoHash": "sha256-Qw7P5YpxBRJig/KVJ+Yg/MrCywkT6cEVwDjVnOI30yc="
+  "sunhookRev": "728582a3ea921bc6fa11ca270e015eb7ab9f5872",
+  "cargoHash": "sha256-071pNkk2e+vPVlTN3mX2uQ1e/sgsdw6VPWjTCQzV4x0="
 }
