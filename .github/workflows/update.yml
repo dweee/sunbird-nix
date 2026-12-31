@@ -10,7 +10,7 @@ name: update sources
 # when they pass, and it merges exactly the commit they built.
 #
 # Hosted macOS runners are sometimes never assigned. retry-unacquired-runners.yml
-# re-runs the `macos` job once (and `merge` after it); if that fails too, the
+# re-runs the `macos` job up to twice (and `merge` after it); if that fails too, the
 # PR stays open and the next scheduled run tries again, since master still
 # has the old pins.
 
