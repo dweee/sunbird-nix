@@ -2,7 +2,7 @@
 # generates for the other forks. GitHub cancels a job that never gets a hosted
 # runner (common for macOS arm64) with no steps run; this re-runs only those, up
 # to three attempts per run. GitHub gives up on a job after about 15 minutes,
-# which spaces the attempts. The sweep covers runs whose completion sent no event.
+# which spaces the attempts. The sweep covers check runs whose completion sent no event.
 # workflow_run triggers fire from the default branch's copy of this file.
 name: Retry unacquired runners
 'on':
@@ -29,6 +29,9 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
         REPOSITORY: ${{ github.repository }}
+        # Replay-safe only: check.yml has no write access and no dependent jobs.
+        # update.yml merges a PR, so only its own completion event retries it.
+        SWEEP_WORKFLOWS: '[".github/workflows/check.yml"]'
         RUN_ID: ${{ github.event.workflow_run.id }}
         RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
@@ -36,8 +39,7 @@ jobs:
         set -euo pipefail
         max_attempts=3
 
-        # Rerun the jobs of one run that never got a runner. A job that started any step
-        # is not rerun by its own failure, so no completed publication is replayed.
+        # Only select jobs that never got a runner. GitHub can also rerun their dependents.
         retry_run() {
           local run_id=$1 conclusion=$2 attempt=$3 run jobs unacquired messages count other live id
           run="repos/$REPOSITORY/actions/runs/$run_id"
@@ -67,7 +69,7 @@ jobs:
             # A cancelled run has no failed jobs to select, but nothing in it ran either.
             gh run rerun "$run_id" --repo "$REPOSITORY"
           else
-            # GitHub accepts one job per retry. The scheduled sweep takes the next one.
+            # GitHub accepts one job per retry. A later attempt can pick up another.
             gh run rerun --job "$(jq -r '.[0]' <<< "$unacquired")" --repo "$REPOSITORY"
           fi
         }
@@ -78,13 +80,15 @@ jobs:
         fi
         # GitHub sends no workflow_run event for runs that a workflow dispatched with
         # GITHUB_TOKEN, such as the checks of an input update. Sweep for those.
-        # Only the newest run of a workflow, branch and event still matters.
+        # Only sweep reviewed workflows. A job retry can replay a downstream publisher.
+        # Compare the full API path, never a display name or suffix.
+        [ "$SWEEP_WORKFLOWS" != '[]' ] || exit 0
         since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
         settled=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
         runs=$(gh api --paginate "repos/$REPOSITORY/actions/runs?per_page=100&created=%3E%3D$since" --jq '.workflow_runs[]' | jq -s .)
-        candidates=$(jq -r --arg settled "$settled" --argjson max "$max_attempts" '
-          map(select((.path // "") | endswith("/retry-unacquired-runners.yml") | not))
-          | group_by([.workflow_id, .head_branch, .event]) | map(max_by(.id)) | .[]
+        candidates=$(jq -r --arg settled "$settled" --argjson max "$max_attempts" --argjson allowed "$SWEEP_WORKFLOWS" '
+          group_by([.workflow_id, .head_branch, .event]) | map(max_by(.id)) | .[]
+          | select(.path as $path | any($allowed[]; . == $path))
           | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "cancelled"))
           | select(.run_attempt < $max and .updated_at < $settled)
           | "\(.id) \(.conclusion) \(.run_attempt)"' <<< "$runs")
